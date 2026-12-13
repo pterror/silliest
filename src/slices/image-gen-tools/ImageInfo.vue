@@ -3,12 +3,16 @@ import { ref } from "vue";
 import { useEventListener } from "@vueuse/core";
 import { extractUrls } from "../../lib/url";
 import ImageInfoTab from "./ImageInfoTab.vue";
+import TabGroup from "../../components/TabGroup.vue";
 
 /** `id` keys the tab, since dropped and pasted files can share a name. */
 const files = ref<{ id: number; file: File }[]>([]);
 let nextId = 0;
+/** The newest file's tab is selected; closing tabs leaves the selection alone. */
+const lastAddedId = ref<number>();
 const addFiles = (newFiles: ArrayLike<File>) => {
   for (const file of Array.from(newFiles)) {
+    lastAddedId.value = nextId;
     files.value.push({ id: nextId++, file });
   }
 };
@@ -67,15 +71,15 @@ useEventListener(window, "paste", onPaste);
         Drop files here (or paste images or URLs)
       </div>
     </div>
-    <div class="tab-container">
+    <TabGroup>
       <ImageInfoTab
         v-for="(entry, i) in files"
         :key="entry.id"
         :file="entry.file"
-        :default-checked="i === files.length - 1"
+        :default-checked="entry.id === lastAddedId"
         @close="files.splice(i, 1)"
       />
-    </div>
+    </TabGroup>
     <div
       v-if="files.length === 0"
       class="drop-target"

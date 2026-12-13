@@ -6,6 +6,7 @@ import type {
   SillyTavernChatlogEntry,
 } from "./sillytavern";
 import { chubMarkdownToHtml } from "./chubMarkdown";
+import TabTitle from "../../components/TabTitle.vue";
 
 const props = defineProps<{
   file: File;
@@ -88,16 +89,12 @@ useEventListener("chub-image-click" as never, (event) => {
 </script>
 
 <template>
-  <label class="ChatTabTitle tab-title">
-    <input
-      type="radio"
-      name="desloppify-tab"
-      class="invisible-radio"
-      :checked="defaultChecked"
-    />
-    {{ title }}
-    <button class="transition-bg" @click="emit('close')">&times;</button>
-  </label>
+  <TabTitle
+    :label="title"
+    :selected="defaultChecked"
+    closable
+    @close="emit('close')"
+  />
   <div v-if="!messages" class="ChatTabContents tab-contents">
     Could not read metadata from this file.
   </div>

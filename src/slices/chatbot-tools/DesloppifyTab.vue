@@ -18,6 +18,7 @@ import {
 } from "./desloppify";
 import { unsafeEntries } from "../../lib/object";
 import { formatError } from "zod";
+import TabTitle from "../../components/TabTitle.vue";
 
 const props = defineProps<{
   readonly file: File;
@@ -220,20 +221,16 @@ const download = () => {
 </script>
 
 <template>
-  <label class="DesloppifyTabTitle tab-title">
-    <input
-      type="radio"
-      name="desloppify-tab"
-      class="invisible-radio"
-      :checked="defaultChecked"
-    />
-    {{ title }}
-    <button class="transition-bg" @click="emit('close')">&times;</button>
-  </label>
-  <div v-if="!metadata" class="DesloppifyTabContents tab-contents">
+  <TabTitle
+    :label="title"
+    :selected="defaultChecked"
+    closable
+    @close="emit('close')"
+  />
+  <div v-if="!metadata" class="tab-contents">
     Could not read metadata from this file.
   </div>
-  <div v-else class="DesloppifyTabContents tab-contents">
+  <div v-else class="tab-contents">
     <img
       v-if="imageUrl"
       class="image transition-bg darken-on-hover"

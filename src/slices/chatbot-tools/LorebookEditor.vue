@@ -5,6 +5,7 @@ import { useEventListener } from "@vueuse/core";
 import { extractUrls } from "../../lib/url";
 import LorebookEditorMergeTab from "./LorebookEditorMergeTab.vue";
 import type { AnyLorebook } from "./sillytavern";
+import TabGroup from "../../components/TabGroup.vue";
 
 /** `id` keys tabs and merge selection, since files can share a name. */
 const lorebooks = ref<{ id: number; name: string; lorebook: AnyLorebook }[]>(
@@ -12,6 +13,8 @@ const lorebooks = ref<{ id: number; name: string; lorebook: AnyLorebook }[]>(
 );
 const loadErrors = ref<{ id: number; message: string }[]>([]);
 let nextId = 0;
+/** The newest lorebook's tab is selected; closing tabs leaves the selection alone. */
+const lastAddedId = ref<number>();
 
 const reportError = (message: string) => {
   loadErrors.value.push({ id: nextId++, message });
@@ -29,6 +32,7 @@ const addFile = async (file: File) => {
     ) {
       throw new Error("not a lorebook (no `entries`)");
     }
+    lastAddedId.value = nextId;
     lorebooks.value.push({
       id: nextId++,
       name: file.name,
@@ -130,7 +134,7 @@ useEventListener(window, "paste", onPaste);
         </button>
       </li>
     </ul>
-    <div class="tab-container">
+    <TabGroup>
       <LorebookEditorMergeTab
         v-if="lorebooks.length > 1"
         :all-lorebooks="lorebooks"
@@ -141,10 +145,10 @@ useEventListener(window, "paste", onPaste);
         :key="entry.id"
         v-model="entry.lorebook"
         :name="entry.name"
-        :default-checked="i === lorebooks.length - 1"
+        :default-checked="entry.id === lastAddedId"
         @close="lorebooks.splice(i, 1)"
       />
-    </div>
+    </TabGroup>
     <div
       v-if="lorebooks.length === 0"
       class="drop-target"

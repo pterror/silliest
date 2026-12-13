@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import type { ComfyuiPromptNodeData } from "./comfyui";
+import { inject } from "vue";
+import { comfyuiAnchorPrefixKey, type ComfyuiPromptNodeData } from "./comfyui";
 
 defineProps<{
   id: string;
   node: ComfyuiPromptNodeData;
   allNodes: Record<string, ComfyuiPromptNodeData>;
 }>();
+
+const anchorPrefix = inject(comfyuiAnchorPrefixKey, "comfyui");
 </script>
 
 <template>
   <div class="ComfyuiPromptNode">
-    <h3 :id="`comfyui-prompt-node-${id}`">{{ node._meta.title }}</h3>
+    <h3 :id="`${anchorPrefix}-prompt-node-${id}`">{{ node._meta.title }}</h3>
     <div class="metadata"><strong>Type:</strong> {{ node.class_type }}</div>
     <div class="metadata">
       <strong>Inputs:</strong>
@@ -34,7 +37,7 @@ defineProps<{
                 typeof value[1] === 'number'
               "
             >
-              <a :href="`#comfyui-prompt-node-${value[0]}`">{{
+              <a :href="`#${anchorPrefix}-prompt-node-${value[0]}`">{{
                 allNodes[value[0]]!._meta.title
               }}</a>
               (input {{ value[1] }})

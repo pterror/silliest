@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { inject } from "vue";
 import {
+  comfyuiAnchorPrefixKey,
   inputNodeOutputFromLink,
   inputNodeNameFromLink,
   outputNodeInputFromLink,
@@ -18,11 +20,13 @@ defineProps<{
   nodes: Record<string, ComfyuiWorkflowNodeData>;
   links: Record<string, ComfyuiWorkflowLink>;
 }>();
+const anchorPrefix = inject(comfyuiAnchorPrefixKey, "comfyui");
+
 </script>
 
 <template>
   <div class="ComfyuiWorkflowNode">
-    <h3 :id="`comfyui-workflow-node-${node.id}`">
+    <h3 :id="`${anchorPrefix}-workflow-node-${node.id}`">
       {{ prompt[node.id]?._meta.title ?? node.type }}
     </h3>
     <h4>{{ node.type }}</h4>
@@ -42,7 +46,7 @@ defineProps<{
             <a
               v-if="input.link"
               class="comfyui-workflow-node-value"
-              :href="`#comfyui-workflow-node-${nodes[links[input.link]![1]]?.id!}`"
+              :href="`#${anchorPrefix}-workflow-node-${nodes[links[input.link]![1]]?.id!}`"
             >
               {{ inputNodeNameFromLink(links[input.link]!, nodes, prompt) }}
               >
@@ -86,7 +90,7 @@ defineProps<{
               v-for="link in output.links"
               :key="link"
               class="comfyui-workflow-node-value"
-              :href="`#comfyui-workflow-node-${nodes[links[link]![3]]?.id!}`"
+              :href="`#${anchorPrefix}-workflow-node-${nodes[links[link]![3]]?.id!}`"
             >
               {{ outputNodeNameFromLink(links[link]!, nodes) }}
               >

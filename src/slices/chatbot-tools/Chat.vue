@@ -1,13 +1,24 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import ChatTab from "./ChatTab.vue";
+import TabGroup from "../../components/TabGroup.vue";
 import { useEventListener } from "@vueuse/core";
 import { extractUrls } from "../../lib/url";
 import { useComputedSearchParams } from "../../lib/composables/vueUse.ts";
 
-type ChatFile = { file: File; url?: string };
+/** `id` keys the tab, since added files can share a name. */
+type ChatFile = { id: number; file: File; url?: string };
 
 const files = ref<ChatFile[]>([]);
+let nextId = 0;
+/** The newest file's tab is selected; closing tabs leaves the selection alone. */
+const lastAddedId = ref<number>();
+const addFile = (file: File, url?: string) => {
+  lastAddedId.value = nextId;
+  files.value.push(
+    url === undefined ? { id: nextId++, file } : { id: nextId++, file, url },
+  );
+};
 
 const {
   params: { "file[]": filesUrls },
@@ -42,7 +53,7 @@ watch(
             filesUrls.value.includes(url) &&
             !files.value.some((entry) => entry.url === url)
           ) {
-            files.value.push({ file, url });
+            addFile(file, url);
           }
         })
         .catch((error: unknown) => {
@@ -56,13 +67,11 @@ watch(
 const onFileInput = (event: Event) => {
   if (!(event.currentTarget instanceof HTMLInputElement)) return;
   if (!event.currentTarget.files) return;
-  files.value.push(
-    ...Array.from(event.currentTarget.files, (file) => ({ file })),
-  );
+  for (const file of Array.from(event.currentTarget.files)) addFile(file);
 };
 
 const processDataTransfer = (dataTransfer: DataTransfer) => {
-  files.value.push(...Array.from(dataTransfer.files, (file) => ({ file })));
+  for (const file of Array.from(dataTransfer.files)) addFile(file);
   const seenUrls = new Set<string>();
   for (const item of Array.from(dataTransfer.items)) {
     if (item.kind !== "string") continue;
@@ -75,7 +84,7 @@ const processDataTransfer = (dataTransfer: DataTransfer) => {
           const f = new File([blob], url.replace(/^.+[/]/, ""), {
             type: blob.type,
           });
-          files.value.push({ file: f });
+          addFile(f);
         });
       }
     });
@@ -103,15 +112,15 @@ useEventListener(window, "paste", onPaste);
         Drop files here (or paste log files or URLs)
       </div>
     </div>
-    <div class="tab-container">
-      <template v-for="entry in files" :key="entry.file.name">
-        <ChatTab
-          :file="entry.file"
-          :default-checked="entry === files[0]"
-          @close="files.splice(files.indexOf(entry), 1)"
-        />
-      </template>
-    </div>
+    <TabGroup>
+      <ChatTab
+        v-for="(entry, i) in files"
+        :key="entry.id"
+        :file="entry.file"
+        :default-checked="entry.id === lastAddedId"
+        @close="files.splice(i, 1)"
+      />
+    </TabGroup>
     <div
       v-if="files.length === 0"
       class="drop-target"

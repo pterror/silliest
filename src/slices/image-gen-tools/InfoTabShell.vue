@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, Teleport } from "vue";
+import TabTitle from "../../components/TabTitle.vue";
 
 defineProps<{
   fileName: string;
@@ -14,16 +15,12 @@ const fullscreenPreviewVisible = ref(false);
 </script>
 
 <template>
-  <label class="InfoTabTitle tab-title">
-    <input
-      type="radio"
-      name="desloppify-tab"
-      class="invisible-radio"
-      :checked="defaultChecked"
-    />
-    {{ fileName }}
-    <button class="transition-bg" @click="emit('close')">&times;</button>
-  </label>
+  <TabTitle
+    :label="fileName"
+    :selected="defaultChecked"
+    closable
+    @close="emit('close')"
+  />
   <div class="InfoTabContents tab-contents">
     <img
       v-if="imageUrl"

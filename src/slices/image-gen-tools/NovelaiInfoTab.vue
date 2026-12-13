@@ -2,6 +2,8 @@
 import { computed } from "vue";
 import type { NovelaiMetadata } from "./novelai";
 import InfoTabShell from "./InfoTabShell.vue";
+import TabGroup from "../../components/TabGroup.vue";
+import TabTitle from "../../components/TabTitle.vue";
 
 const props = defineProps<{
   fileName: string;
@@ -98,17 +100,8 @@ const copy = (text: string) => {
     @close="emit('close')"
   >
     <h3>Metadata</h3>
-    <div class="tab-container">
-      <label class="tab-title">
-        <input
-          type="radio"
-          class="invisible-radio"
-          :name="`metadata-tab-${imageUrl}`"
-          value="info"
-          checked
-        />
-        Info
-      </label>
+    <TabGroup>
+      <TabTitle label="Info" selected />
       <div class="tab-contents">
         <h3>Positive Prompt</h3>
         <template v-if="positivePrompt">
@@ -153,22 +146,14 @@ const copy = (text: string) => {
           </tr>
         </table>
       </div>
-      <label class="tab-title">
-        <input
-          type="radio"
-          class="invisible-radio"
-          :name="`metadata-tab-${imageUrl}`"
-          value="raw"
-        />
-        Raw
-      </label>
+      <TabTitle label="Raw" />
       <div class="tab-contents">
         <div class="buttons">
           <button @click="copy(rawJson)">Copy</button>
         </div>
         <pre>{{ rawJson }}</pre>
       </div>
-    </div>
+    </TabGroup>
   </InfoTabShell>
 </template>
 

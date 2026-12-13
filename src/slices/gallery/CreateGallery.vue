@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, toRaw, watch, watchEffect } from "vue";
+import { computed, ref, shallowRef, toRaw, watch, watchEffect } from "vue";
 import {
   newEmptyGallery,
   newEmptyGalleryItem,
@@ -8,12 +8,41 @@ import {
 } from "./format";
 import { computedAsync } from "@vueuse/core";
 import GalleryItemEditor from "./GalleryItemEditor.vue";
+import TabGroup from "../../components/TabGroup.vue";
+import TabTitle from "../../components/TabTitle.vue";
+import type { GalleryItem } from "./types";
 
 const gallery = ref(newEmptyGallery());
+
+/**
+ * Keys item tabs. Ids stay out of the serialized gallery, so they're kept per
+ * item object; editing an item mutates that object rather than replacing it.
+ */
+const itemIds = new WeakMap<GalleryItem, number>();
+let nextItemId = 0;
+const itemId = (item: GalleryItem) => {
+  const raw = toRaw(item);
+  let id = itemIds.get(raw);
+  if (id === undefined) {
+    id = nextItemId++;
+    itemIds.set(raw, id);
+  }
+  return id;
+};
+
+/** Selected on load (the first item) and when added; closing leaves the selection alone. */
+const itemToSelect = shallowRef<GalleryItem>();
+
+const addItem = () => {
+  const item = newEmptyGalleryItem();
+  gallery.value.items.push(item);
+  itemToSelect.value = item;
+};
 
 void parseGalleryFromBase64(location.hash.slice(1)).then(
   (newGallery) => {
     gallery.value = newGallery;
+    itemToSelect.value = newGallery.items[0];
   },
   (error) => {
     console.error(error);
@@ -92,39 +121,32 @@ watchEffect(() => {
       </div>
       <div class="entries-container">
         <h3>Entries</h3>
-        <div class="tab-container">
-          <template v-for="(item, i) in gallery.items" class="tab-container">
-            <label class="tab-title">
-              <input
-                type="radio"
-                name="tab-title"
-                class="invisible-radio"
-                :checked="item == gallery.items[0]"
-              />
-              <span v-if="item.title != null">{{ item.title }}</span>
+        <TabGroup>
+          <template v-for="(item, i) in gallery.items" :key="itemId(item)">
+            <TabTitle
+              :label="item.title || '(unnamed)'"
+              :selected="toRaw(item) === itemToSelect"
+              closable
+              @close="gallery.items.splice(i, 1)"
+            >
+              <span v-if="item.title">{{ item.title }}</span>
               <span v-else class="faded">(unnamed)</span>
-              <button
-                class="transition-bg"
-                @click="gallery.items.splice(gallery.items.indexOf(item), 1)"
-              >
-                &times;
-              </button>
-            </label>
+            </TabTitle>
             <GalleryItemEditor
               :modelValue="item"
               @update:modelValue="gallery.items[i] = $event"
               class="tab-contents"
             />
           </template>
-          <label class="tab-title">
+          <div class="add-item">
             <button
               class="transition-bg"
-              @click="gallery.items.push(newEmptyGalleryItem())"
+              @click="addItem"
             >
               Add new item
             </button>
-          </label>
-        </div>
+          </div>
+        </TabGroup>
       </div>
     </div>
   </div>
@@ -155,6 +177,10 @@ watchEffect(() => {
   label {
     display: contents;
   }
+}
+
+.add-item {
+  padding: 0.25em 0.5em;
 }
 
 .entries-container {

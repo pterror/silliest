@@ -146,10 +146,16 @@ button:not(:disabled):hover,
 }
 
 .tab-title {
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
   border-radius: 0.25em;
   padding: 0.25em 0.5em;
   max-width: 30ch;
+}
+
+.tab-title-label {
+  cursor: pointer;
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
@@ -157,6 +163,11 @@ button:not(:disabled):hover,
 
 .tab-title:has(:checked) {
   background: var(--bg-secondary);
+}
+
+.tab-title:has(:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
 }
 
 .tab-contents {

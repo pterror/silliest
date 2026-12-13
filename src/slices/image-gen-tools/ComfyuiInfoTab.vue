@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, provide, useId } from "vue";
 import {
   extractIpAdapterName,
   extractModelName,
   extractPromptContent,
+  comfyuiAnchorPrefixKey,
   type ComfyuiMetadata,
 } from "./comfyui";
 import ComfyuiPromptNode from "./ComfyuiPromptNode.vue";
 import ComfyuiWorkflowNode from "./ComfyuiWorkflowNode.vue";
 import { hashString } from "../../lib/hash";
 import InfoTabShell from "./InfoTabShell.vue";
+import TabGroup from "../../components/TabGroup.vue";
+import TabTitle from "../../components/TabTitle.vue";
 
 const props = defineProps<{
   fileName: string;
@@ -20,6 +23,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: [];
 }>();
+
+provide(comfyuiAnchorPrefixKey, `comfyui-${useId()}`);
 
 const model = computed(() =>
   extractModelName(
@@ -81,17 +86,8 @@ const typeColors = computed(() => {
     @close="emit('close')"
   >
     <h3>Metadata</h3>
-    <div class="tab-container">
-      <label class="tab-title">
-        <input
-          type="radio"
-          class="invisible-radio"
-          :name="`metadata-tab-${imageUrl}`"
-          value="prompts"
-          checked
-        />
-        Info
-      </label>
+    <TabGroup>
+      <TabTitle label="Info" selected />
       <div class="comfyui-info-prompts tab-contents">
         <h3>Model</h3>
         <div v-if="model" class="buttons">
@@ -119,15 +115,7 @@ const typeColors = computed(() => {
         <span v-if="negativePrompt">{{ negativePrompt }}</span>
         <span v-else>No negative prompt found.</span>
       </div>
-      <label class="tab-title">
-        <input
-          type="radio"
-          class="invisible-radio"
-          :name="`metadata-tab-${imageUrl}`"
-          value="prompt"
-        />
-        Prompt (nodes)
-      </label>
+      <TabTitle label="Prompt (nodes)" />
       <div class="comfyui-info-prompt-nodes tab-contents">
         <ComfyuiPromptNode
           v-for="(node, id) in metadata.prompt"
@@ -136,63 +124,37 @@ const typeColors = computed(() => {
           :all-nodes="metadata.prompt"
         />
       </div>
-      <label class="tab-title">
-        <input
-          type="radio"
-          class="invisible-radio"
-          :name="`metadata-tab-${imageUrl}`"
-          value="workflow"
-        />
-        Workflow (nodes)
-      </label>
-      <div
-        v-if="metadata.workflow"
-        class="comfyui-info-workflow-nodes tab-contents"
-      >
-        <ComfyuiWorkflowNode
-          v-for="node in metadata.workflow.nodes"
-          :key="node.id"
-          :node="node"
-          :prompt="metadata.prompt"
-          :workflow="metadata.workflow"
-          :nodes="metadata.nodes"
-          :links="metadata.links"
-        />
-      </div>
-      <label class="tab-title">
-        <input
-          type="radio"
-          class="invisible-radio"
-          :name="`metadata-tab-${imageUrl}`"
-          value="prompt-raw"
-        />
-        Prompt (raw)
-      </label>
+      <template v-if="metadata.workflow">
+        <TabTitle label="Workflow (nodes)" />
+        <div class="comfyui-info-workflow-nodes tab-contents">
+          <ComfyuiWorkflowNode
+            v-for="node in metadata.workflow.nodes"
+            :key="node.id"
+            :node="node"
+            :prompt="metadata.prompt"
+            :workflow="metadata.workflow"
+            :nodes="metadata.nodes"
+            :links="metadata.links"
+          />
+        </div>
+      </template>
+      <TabTitle label="Prompt (raw)" />
       <div class="comfyui-info-prompt-raw tab-contents">
         <div class="buttons">
           <button @click="copy(metadata.promptJson)">Copy</button>
         </div>
         <pre>{{ metadata.promptJson }}</pre>
       </div>
-      <label class="tab-title">
-        <input
-          type="radio"
-          class="invisible-radio"
-          :name="`metadata-tab-${imageUrl}`"
-          value="workflow-raw"
-        />
-        Workflow (raw)
-      </label>
-      <div
-        v-if="metadata.workflowJson"
-        class="comfyui-info-workflow-raw tab-contents"
-      >
-        <div class="buttons">
-          <button @click="copy(metadata.workflowJson)">Copy</button>
+      <template v-if="metadata.workflowJson">
+        <TabTitle label="Workflow (raw)" />
+        <div class="comfyui-info-workflow-raw tab-contents">
+          <div class="buttons">
+            <button @click="copy(metadata.workflowJson)">Copy</button>
+          </div>
+          <pre>{{ metadata.workflowJson }}</pre>
         </div>
-        <pre>{{ metadata.workflowJson }}</pre>
-      </div>
-    </div>
+      </template>
+    </TabGroup>
   </InfoTabShell>
   <component is="style" v-html="typeColors"></component>
 </template>

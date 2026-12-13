@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { downloadBlob } from "../../lib/download";
 import { unsafeMutable } from "../../lib/object";
 import LorebookKeyList from "./LorebookKeyList.vue";
+import TabTitle from "../../components/TabTitle.vue";
 import {
   toCharacterBook,
   type AnyLorebook,
@@ -72,22 +73,12 @@ const exportAsSillyTavern = () => {
 </script>
 
 <template>
-  <label class="LorebookEditorTabTitle tab-title">
-    <input
-      type="radio"
-      name="desloppify-tab"
-      class="invisible-radio"
-      :checked="defaultChecked"
-    />
-    {{ name }}
-    <button
-      class="transition-bg"
-      :aria-label="`Close ${name}`"
-      @click="emit('close')"
-    >
-      &times;
-    </button>
-  </label>
+  <TabTitle
+    :label="name"
+    :selected="defaultChecked"
+    closable
+    @close="emit('close')"
+  />
   <div class="LorebookEditorTabContents tab-contents">
     <div class="lorebook-editor-tab-buttons">
       <button @click="exportAsCcv2">Export (Character Card v2)</button>

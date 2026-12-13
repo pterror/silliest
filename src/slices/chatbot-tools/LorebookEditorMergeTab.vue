@@ -8,6 +8,7 @@ import {
 } from "./sillytavern";
 import { mergeCharacterBooks } from "./characterCard";
 import { downloadBlob } from "../../lib/download";
+import TabTitle from "../../components/TabTitle.vue";
 
 const props = defineProps<{
   allLorebooks: readonly {
@@ -52,15 +53,7 @@ const exportMergedAsSillyTavern = () => {
 </script>
 
 <template>
-  <label class="LorebookEditorMergeTabTitle tab-title">
-    <input
-      type="radio"
-      name="desloppify-tab"
-      class="invisible-radio"
-      :checked="defaultChecked"
-    />
-    Merge Lorebooks
-  </label>
+  <TabTitle label="Merge Lorebooks" :selected="defaultChecked" />
   <div class="LorebookEditorMergeTabContents tab-contents">
     <fieldset class="lorebook-editor-merge-tab-checkboxes">
       <legend>Select the lorebooks to merge:</legend>

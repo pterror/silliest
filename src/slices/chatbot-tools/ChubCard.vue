@@ -29,6 +29,8 @@ import { formatDateTime } from "../../lib/dateTime";
 import ChubCardComment from "./ChubCardComment.vue";
 import { chubAddCardFullPathToUrl, chubAddTopicToUrl } from "./chubHelpers";
 import { formatNumberWithMagnitude } from "../../lib/number";
+import TabGroup from "../../components/TabGroup.vue";
+import TabTitle from "../../components/TabTitle.vue";
 
 const props = defineProps<{
   card: ChubCard<true>;
@@ -416,22 +418,16 @@ watchEffect(() => {
           "
         ></p>
       </template>
-      <div class="chub-card-info tab-container">
-        <label class="tab-title">
-          <input
-            type="radio"
-            name="chub-card-tab"
-            class="invisible-radio"
-            value="creators-notes"
-            :checked="
-              !hash ||
-              hash === 'chub-card-creators-notes' ||
-              !hash.startsWith('chub-card-')
-            "
-            @click="hash = 'chub-card-creators-notes'"
-          />
-          Creator's Notes
-        </label>
+      <TabGroup class="chub-card-info">
+        <TabTitle
+          label="Creator's Notes"
+          :selected="
+            !hash ||
+            hash === 'chub-card-creators-notes' ||
+            !hash.startsWith('chub-card-')
+          "
+          @change="hash = 'chub-card-creators-notes'"
+        />
         <div
           class="chub-card-creators-notes tab-contents"
           v-html="
@@ -443,17 +439,11 @@ watchEffect(() => {
             })
           "
         ></div>
-        <label class="tab-title">
-          <input
-            type="radio"
-            name="chub-card-tab"
-            class="invisible-radio"
-            value="description"
-            :checked="hash === 'chub-card-description'"
-            @click="hash = 'chub-card-description'"
-          />
-          Description
-        </label>
+        <TabTitle
+          label="Description"
+          :selected="hash === 'chub-card-description'"
+          @change="hash = 'chub-card-description'"
+        />
         <div
           class="chub-card-description tab-contents"
           v-html="
@@ -464,81 +454,59 @@ watchEffect(() => {
             })
           "
         ></div>
-        <label v-if="card.definition.tavern_personality" class="tab-title">
-          <input
-            type="radio"
-            name="chub-card-tab"
-            class="invisible-radio"
-            value="personality"
-            :checked="hash === 'chub-card-personality'"
-            @click="hash = 'chub-card-personality'"
+        <template v-if="card.definition.tavern_personality">
+          <TabTitle
+            label="Personality"
+            :selected="hash === 'chub-card-personality'"
+            @change="hash = 'chub-card-personality'"
           />
-          Personality
-        </label>
-        <div
-          v-if="card.definition.tavern_personality"
-          class="chub-card-personality tab-contents"
-          v-html="
-            chubMarkdownToHtml(card.definition.tavern_personality, {
-              unsafe: shouldShowCustomCss,
-              macros,
-              raw: viewRawText,
-            })
-          "
-        ></div>
-        <label v-if="card.definition.scenario" class="tab-title">
-          <input
-            type="radio"
-            name="chub-card-tab"
-            class="invisible-radio"
-            value="scenario"
-            :checked="hash === 'chub-card-scenario'"
-            @click="hash = 'chub-card-scenario'"
-          />
-          Scenario
-        </label>
-        <div
-          v-if="card.definition.scenario"
-          class="chub-card-scenario tab-contents"
-          v-html="
-            chubMarkdownToHtml(card.definition.scenario, {
-              unsafe: shouldShowCustomCss,
-              macros,
-              raw: viewRawText,
-            })
-          "
-        ></div>
-        <label class="tab-title">
-          <input
-            type="radio"
-            name="chub-card-tab"
-            class="invisible-radio"
-            value="greetings"
-            :checked="
-              hash === 'chub-card-greetings' ||
-              hash.startsWith('chub-card-greeting-')
+          <div
+            class="chub-card-personality tab-contents"
+            v-html="
+              chubMarkdownToHtml(card.definition.tavern_personality, {
+                unsafe: shouldShowCustomCss,
+                macros,
+                raw: viewRawText,
+              })
             "
-            @click="hash = 'chub-card-greetings'"
+          ></div>
+        </template>
+        <template v-if="card.definition.scenario">
+          <TabTitle
+            label="Scenario"
+            :selected="hash === 'chub-card-scenario'"
+            @change="hash = 'chub-card-scenario'"
           />
-          Greetings ({{ 1 + card.definition.alternate_greetings.length }})
-        </label>
+          <div
+            class="chub-card-scenario tab-contents"
+            v-html="
+              chubMarkdownToHtml(card.definition.scenario, {
+                unsafe: shouldShowCustomCss,
+                macros,
+                raw: viewRawText,
+              })
+            "
+          ></div>
+        </template>
+        <TabTitle
+          :label="`Greetings (${1 + card.definition.alternate_greetings.length})`"
+          :selected="
+            hash === 'chub-card-greetings' ||
+            hash.startsWith('chub-card-greeting-')
+          "
+          @change="hash = 'chub-card-greetings'"
+        />
         <div class="chub-card-greetings tab-contents">
-          <div class="tab-container">
-            <label class="tab-title">
-              <input
-                type="radio"
-                name="chub-card-greeting"
-                class="invisible-radio"
-                value="1"
-                :checked="
-                  !hash.startsWith('chub-card-greeting-') ||
-                  hash === 'chub-card-greeting-1' ||
-                  card.definition.alternate_greetings.length === 0
-                "
-                @click="hash = 'chub-card-greeting-1'"
-              />
-              1
-            </label>
+          <TabGroup>
+            <TabTitle
+              label="1"
+              :selected="
+                !hash.startsWith('chub-card-greeting-') ||
+                hash === 'chub-card-greeting-1' ||
+                card.definition.alternate_greetings.length === 0
+              "
+              @change="hash = 'chub-card-greeting-1'"
+            />
             <div
               class="tab-contents"
               v-html="
@@ -552,22 +520,15 @@ watchEffect(() => {
             <template
               v-for="(msg, index) in card.definition.alternate_greetings"
             >
-              <label class="tab-title">
-                <input
-                  type="radio"
-                  name="chub-card-greeting"
-                  class="invisible-radio"
-                  :value="index + 2"
-                  :checked="
-                    hash === `chub-card-greeting-${index + 2}` ||
-                    (index === card.definition.alternate_greetings.length - 1 &&
-                      Number(hash.replace('chub-card-greeting-', '')) >
-                        index + 2)
-                  "
-                  @click="hash = `chub-card-greeting-${index + 2}`"
-                />
-                {{ index + 2 }}
-              </label>
+              <TabTitle
+                :label="String(index + 2)"
+                :selected="
+                  hash === `chub-card-greeting-${index + 2}` ||
+                  (index === card.definition.alternate_greetings.length - 1 &&
+                    Number(hash.replace('chub-card-greeting-', '')) > index + 2)
+                "
+                @change="hash = `chub-card-greeting-${index + 2}`"
+              />
               <div
                 class="tab-contents"
                 v-html="
@@ -580,129 +541,103 @@ watchEffect(() => {
               ></div>
             </template>
             <div class="chub-card-tab-bar-spacer"></div>
-          </div>
+          </TabGroup>
         </div>
-        <label v-if="exampleDialogs.length" class="tab-title">
-          <input
-            type="radio"
-            name="chub-card-tab"
-            class="invisible-radio"
-            value="example-messages"
-            :checked="hash === 'chub-card-example-messages'"
-            @click="hash = 'chub-card-example-messages'"
+        <template v-if="exampleDialogs.length">
+          <TabTitle
+            label="Example Messages"
+            :selected="hash === 'chub-card-example-messages'"
+            @change="hash = 'chub-card-example-messages'"
           />
-          Example Messages
-        </label>
-        <div
-          v-if="exampleDialogs.length"
-          class="chub-card-conversations tab-contents"
-        >
-          <div v-if="viewRawText" class="raw-text">
-            {{ card.definition.example_dialogs }}
-          </div>
-          <template v-else v-for="(conversation, i) in exampleDialogs" :key="i">
-            <hr v-if="i > 0" />
-            <div class="chub-card-conversation">
-              <div
-                v-for="(message, j) in conversation"
-                :key="j"
-                class="chub-card-message"
-                :class="[`chub-card-role-${message.role}`]"
-              >
-                <div
-                  v-if="message.role === 'char'"
-                  class="chub-card-message-author"
-                >
-                  <img
-                    :src="card.avatar_url"
-                    alt="Character Image"
-                    class="chub-card-message-avatar"
-                  />
-                  <span>{{ card.definition.name }}</span>
-                  <span v-if="message.error" class="chub-card-message-error">
-                    {{ '(Error: Message does not start with "\{\{char\}\}:")' }}
-                  </span>
-                </div>
-                <div v-else class="chub-card-message-author">
-                  <img
-                    :src="avatarUrl"
-                    alt="Character Image"
-                    class="chub-card-message-avatar"
-                  />
-                  <span>{{ username }}</span>
-                </div>
-                <div
-                  class="chub-card-message-content"
-                  v-html="
-                    chubMarkdownToHtml(message.content, {
-                      unsafe: shouldShowCustomCss,
-                      macros,
-                      raw: viewRawText,
-                    })
-                  "
-                ></div>
-              </div>
+          <div class="chub-card-conversations tab-contents">
+            <div v-if="viewRawText" class="raw-text">
+              {{ card.definition.example_dialogs }}
             </div>
-          </template>
-        </div>
-        <label v-if="card.definition.system_prompt" class="tab-title">
-          <input
-            type="radio"
-            name="chub-card-tab"
-            class="invisible-radio"
-            value="system-prompt"
-            :checked="hash === 'chub-card-system-prompt'"
-            @click="hash = 'chub-card-system-prompt'"
+            <template v-else v-for="(conversation, i) in exampleDialogs" :key="i">
+              <hr v-if="i > 0" />
+              <div class="chub-card-conversation">
+                <div
+                  v-for="(message, j) in conversation"
+                  :key="j"
+                  class="chub-card-message"
+                  :class="[`chub-card-role-${message.role}`]"
+                >
+                  <div
+                    v-if="message.role === 'char'"
+                    class="chub-card-message-author"
+                  >
+                    <img
+                      :src="card.avatar_url"
+                      alt="Character Image"
+                      class="chub-card-message-avatar"
+                    />
+                    <span>{{ card.definition.name }}</span>
+                    <span v-if="message.error" class="chub-card-message-error">
+                      {{ '(Error: Message does not start with "\{\{char\}\}:")' }}
+                    </span>
+                  </div>
+                  <div v-else class="chub-card-message-author">
+                    <img
+                      :src="avatarUrl"
+                      alt="Character Image"
+                      class="chub-card-message-avatar"
+                    />
+                    <span>{{ username }}</span>
+                  </div>
+                  <div
+                    class="chub-card-message-content"
+                    v-html="
+                      chubMarkdownToHtml(message.content, {
+                        unsafe: shouldShowCustomCss,
+                        macros,
+                        raw: viewRawText,
+                      })
+                    "
+                  ></div>
+                </div>
+              </div>
+            </template>
+          </div>
+        </template>
+        <template v-if="card.definition.system_prompt">
+          <TabTitle
+            label="System Prompt"
+            :selected="hash === 'chub-card-system-prompt'"
+            @change="hash = 'chub-card-system-prompt'"
           />
-          System Prompt
-        </label>
-        <div
-          v-if="card.definition.system_prompt"
-          class="chub-card-system-prompt tab-contents"
-          v-html="
-            chubMarkdownToHtml(card.definition.system_prompt, {
-              unsafe: shouldShowCustomCss,
-              macros,
-              raw: viewRawText,
-            })
-          "
-        ></div>
-        <label
-          v-if="card.definition.post_history_instructions"
-          class="tab-title"
-        >
-          <input
-            type="radio"
-            name="chub-card-tab"
-            class="invisible-radio"
-            value="post-history-instructions"
-            :checked="hash === 'chub-card-post-history-instructions'"
-            @click="hash = 'chub-card-post-history-instructions'"
+          <div
+            class="chub-card-system-prompt tab-contents"
+            v-html="
+              chubMarkdownToHtml(card.definition.system_prompt, {
+                unsafe: shouldShowCustomCss,
+                macros,
+                raw: viewRawText,
+              })
+            "
+          ></div>
+        </template>
+        <template v-if="card.definition.post_history_instructions">
+          <TabTitle
+            label="Post History Instructions"
+            :selected="hash === 'chub-card-post-history-instructions'"
+            @change="hash = 'chub-card-post-history-instructions'"
           />
-          Post History Instructions
-        </label>
-        <div
-          v-if="card.definition.post_history_instructions"
-          class="chub-card-system-prompt tab-contents"
-          v-html="
-            chubMarkdownToHtml(card.definition.post_history_instructions, {
-              unsafe: shouldShowCustomCss,
-              macros,
-              raw: viewRawText,
-            })
-          "
-        ></div>
-        <label class="tab-title">
-          <input
-            type="radio"
-            name="chub-card-tab"
-            class="invisible-radio"
-            value="forks"
-            :checked="hash === 'chub-card-comments'"
-            @click="hash = 'chub-card-comments'"
-          />
-          Comments
-        </label>
+          <div
+            class="chub-card-system-prompt tab-contents"
+            v-html="
+              chubMarkdownToHtml(card.definition.post_history_instructions, {
+                unsafe: shouldShowCustomCss,
+                macros,
+                raw: viewRawText,
+              })
+            "
+          ></div>
+        </template>
+        <TabTitle
+          label="Comments"
+          :selected="hash === 'chub-card-comments'"
+          @change="hash = 'chub-card-comments'"
+        />
         <div class="tab-contents">
           <div
             v-if="!comments"
@@ -726,17 +661,11 @@ watchEffect(() => {
             </template>
           </div>
         </div>
-        <label class="tab-title">
-          <input
-            type="radio"
-            name="chub-card-tab"
-            class="invisible-radio"
-            value="gallery"
-            :checked="hash === 'chub-card-gallery'"
-            @click="hash = 'chub-card-gallery'"
-          />
-          Gallery
-        </label>
+        <TabTitle
+          label="Gallery"
+          :selected="hash === 'chub-card-gallery'"
+          @change="hash = 'chub-card-gallery'"
+        />
         <div class="tab-contents">
           <div
             v-if="!gallery"
@@ -762,52 +691,42 @@ watchEffect(() => {
             />
           </div>
         </div>
-        <label v-if="card.forksCount > 0" class="tab-title">
-          <input
-            type="radio"
-            name="chub-card-tab"
-            class="invisible-radio"
-            value="forks"
-            :checked="hash === 'chub-card-forks'"
-            @click="hash = 'chub-card-forks'"
+        <template v-if="card.forksCount > 0">
+          <TabTitle
+            :label="`Forks (${card.forksCount})`"
+            :selected="hash === 'chub-card-forks'"
+            @change="hash = 'chub-card-forks'"
           />
-          Forks ({{ card.forksCount }})
-        </label>
-        <div v-if="card.forksCount > 0" class="tab-contents">
-          <div v-if="!forks" class="chub-card-forks-loading chub-card-loading">
-            Loading...
+          <div class="tab-contents">
+            <div v-if="!forks" class="chub-card-forks-loading chub-card-loading">
+              Loading...
+            </div>
+            <div
+              v-else-if="forks.length === 0"
+              class="chub-card-no-forks chub-card-no-results"
+            >
+              No public forks.
+            </div>
+            <div v-else class="chub-card-forks">
+              <ChubCardPreview
+                v-for="fork in forks"
+                :key="fork.id"
+                :card="fork"
+                @close="emit('close')"
+                @openInFullscreen="emit('openInFullscreen', fork.fullPath)"
+                @searchByAuthor="
+                  emit('searchByAuthor', fork.fullPath.replace(/[/][\s\S]+/, ''))
+                "
+                @addTopic="(topic) => emit('addTopic', topic)"
+              />
+            </div>
           </div>
-          <div
-            v-else-if="forks.length === 0"
-            class="chub-card-no-forks chub-card-no-results"
-          >
-            No public forks.
-          </div>
-          <div v-else class="chub-card-forks">
-            <ChubCardPreview
-              v-for="fork in forks"
-              :key="fork.id"
-              :card="fork"
-              @close="emit('close')"
-              @openInFullscreen="emit('openInFullscreen', fork.fullPath)"
-              @searchByAuthor="
-                emit('searchByAuthor', fork.fullPath.replace(/[/][\s\S]+/, ''))
-              "
-              @addTopic="(topic) => emit('addTopic', topic)"
-            />
-          </div>
-        </div>
-        <label class="tab-title">
-          <input
-            type="radio"
-            name="chub-card-tab"
-            class="invisible-radio"
-            value="forks"
-            :checked="hash === 'chub-card-versions'"
-            @click="hash = 'chub-card-versions'"
-          />
-          Versions
-        </label>
+        </template>
+        <TabTitle
+          label="Versions"
+          :selected="hash === 'chub-card-versions'"
+          @change="hash = 'chub-card-versions'"
+        />
         <div class="tab-contents">
           <div
             v-if="!versions"
@@ -857,7 +776,7 @@ watchEffect(() => {
           </div>
         </div>
         <div class="chub-card-tab-bar-spacer"></div>
-      </div>
+      </TabGroup>
     </div>
   </div>
   <div

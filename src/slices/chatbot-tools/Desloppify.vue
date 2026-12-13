@@ -1,21 +1,32 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import DesloppifyTab from "./DesloppifyTab.vue";
+import TabGroup from "../../components/TabGroup.vue";
 import { useEventListener } from "@vueuse/core";
 import { extractUrls } from "../../lib/url";
 import { chubGetCardByFullPath, type ChubCardFullPath } from "./chub";
 import { chubCardToTavernCardFile } from "./chubPngHelpers";
 
-const files = ref<File[]>([]);
+/** `id` keys the tab, since added files can share a name. */
+const files = ref<{ id: number; file: File }[]>([]);
+let nextId = 0;
+/** The newest file's tab is selected; closing tabs leaves the selection alone. */
+const lastAddedId = ref<number>();
+const addFiles = (newFiles: ArrayLike<File>) => {
+  for (const file of Array.from(newFiles)) {
+    lastAddedId.value = nextId;
+    files.value.push({ id: nextId++, file });
+  }
+};
 
 const onFileInput = (event: Event) => {
   if (!(event.currentTarget instanceof HTMLInputElement)) return;
   if (!event.currentTarget.files) return;
-  files.value.push(...Array.from(event.currentTarget.files));
+  addFiles(event.currentTarget.files);
 };
 
 const processDataTransfer = (dataTransfer: DataTransfer) => {
-  files.value.push(...Array.from(dataTransfer.files));
+  addFiles(dataTransfer.files);
   const seenUrls = new Set<string>();
   for (const item of Array.from(dataTransfer.items)) {
     if (item.kind !== "string") continue;
@@ -32,7 +43,7 @@ const processDataTransfer = (dataTransfer: DataTransfer) => {
             full: true,
           }).then(async (chubCard) => {
             const card = await chubCardToTavernCardFile(chubCard);
-            files.value.push(card);
+            addFiles([card]);
           });
         } else {
           fetch(url).then(async (response) => {
@@ -40,7 +51,7 @@ const processDataTransfer = (dataTransfer: DataTransfer) => {
             const f = new File([blob], url.replace(/^.+[/]/, ""), {
               type: blob.type,
             });
-            files.value.push(f);
+            addFiles([f]);
           });
         }
       }
@@ -69,15 +80,15 @@ useEventListener(window, "paste", onPaste);
         Drop files here (or paste images or URLs)
       </div>
     </div>
-    <div class="tab-container">
-      <template v-for="file in files" :key="file.name">
-        <DesloppifyTab
-          :file="file"
-          :default-checked="file === files[0]"
-          @close="files.splice(files.indexOf(file), 1)"
-        />
-      </template>
-    </div>
+    <TabGroup>
+      <DesloppifyTab
+        v-for="(entry, i) in files"
+        :key="entry.id"
+        :file="entry.file"
+        :default-checked="entry.id === lastAddedId"
+        @close="files.splice(i, 1)"
+      />
+    </TabGroup>
     <div
       v-if="files.length === 0"
       class="drop-target"

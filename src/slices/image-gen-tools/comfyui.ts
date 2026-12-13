@@ -1,3 +1,4 @@
+import type { InjectionKey } from "vue";
 import { regexEscape } from "../../lib/regex";
 import type { UUID } from "../../lib/types";
 
@@ -407,3 +408,10 @@ export function getWidgetType(value: unknown) {
     ? String(value.type)
     : (typeof value).toUpperCase();
 }
+
+/**
+ * Prefix for node anchor ids, unique per open image so in-page links stay
+ * within that image's tab.
+ */
+export const comfyuiAnchorPrefixKey: InjectionKey<string> =
+  Symbol("comfyuiAnchorPrefix");
