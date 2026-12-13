@@ -1,19 +1,47 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import LorebookEditorTab from "./LorebookEditorTab.vue";
 import LorebookEditorMergeTab from "./LorebookEditorMergeTab.vue";
 import type { AnyLorebook } from "./sillytavern";
 import TabGroup from "../../components/TabGroup.vue";
 import FileIntake from "../../components/FileIntake.vue";
 import { fetchFile, useFileIntake } from "../../components/fileIntake";
+import { removeWithUndo } from "../../lib/undoNotice";
+import { useUnsavedChangesWarning } from "../../lib/unsavedChanges";
 
-/** `id` keys tabs and merge selection, since files can share a name. */
-const lorebooks = ref<{ id: number; name: string; lorebook: AnyLorebook }[]>(
-  [],
-);
+interface LorebookEntry {
+  /** Keys tabs and merge selection, since files can share a name. */
+  readonly id: number;
+  readonly name: string;
+  lorebook: AnyLorebook;
+  /** The lorebook as JSON when it was loaded or last exported. */
+  savedJson: string;
+}
+
+const lorebooks = ref<LorebookEntry[]>([]);
 let nextId = 0;
-/** The newest lorebook's tab is selected; closing tabs leaves the selection alone. */
-const lastAddedId = ref<number>();
+/** Selected when it is added or restored; closing tabs leaves the selection alone. */
+const idToSelect = ref<number>();
+
+const hasUnsavedEdits = (entry: LorebookEntry) =>
+  JSON.stringify(entry.lorebook) !== entry.savedJson;
+
+useUnsavedChangesWarning(computed(() => lorebooks.value.some(hasUnsavedEdits)));
+
+const close = (entry: LorebookEntry) => {
+  if (!hasUnsavedEdits(entry)) {
+    lorebooks.value.splice(lorebooks.value.indexOf(entry), 1);
+    return;
+  }
+  removeWithUndo(
+    lorebooks.value,
+    entry,
+    `Closed "${entry.name}" with unsaved edits`,
+    () => {
+      idToSelect.value = entry.id;
+    },
+  );
+};
 
 const intake = useFileIntake({
   addFile: async (file) => {
@@ -27,11 +55,12 @@ const intake = useFileIntake({
     ) {
       throw new Error("not a lorebook (no `entries`)");
     }
-    lastAddedId.value = nextId;
+    idToSelect.value = nextId;
     lorebooks.value.push({
       id: nextId++,
       name: file.name,
       lorebook: parsed as AnyLorebook,
+      savedJson: JSON.stringify(parsed),
     });
   },
   resolveUrl: async (url) => {
@@ -61,12 +90,13 @@ const intake = useFileIntake({
         :default-checked="false"
       />
       <LorebookEditorTab
-        v-for="(entry, i) in lorebooks"
+        v-for="entry in lorebooks"
         :key="entry.id"
         v-model="entry.lorebook"
         :name="entry.name"
-        :default-checked="entry.id === lastAddedId"
-        @close="lorebooks.splice(i, 1)"
+        :default-checked="entry.id === idToSelect"
+        @exported="entry.savedJson = JSON.stringify(entry.lorebook)"
+        @close="close(entry)"
       />
     </TabGroup>
   </FileIntake>

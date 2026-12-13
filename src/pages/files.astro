@@ -43,8 +43,24 @@ import Navbar from "../components/Navbar.astro";
         padding: 0.25em 0.5em;
       }
 
+      .key-form {
+        display: flex;
+        flex-flow: row wrap;
+        gap: 0.5em;
+        align-items: center;
+      }
+
       #keyInput {
         width: 30ch;
+      }
+
+      .selected-files {
+        margin: 0;
+        padding-left: 1.5em;
+      }
+
+      .selected-file-size {
+        opacity: 0.7;
       }
 
       .status-success {
@@ -85,16 +101,22 @@ import Navbar from "../components/Navbar.astro";
   <body class="fullscreen-body">
     <Navbar />
     <div class="page-content">
-      <form id="keyForm">
-        <label>
-          Key
-          <input
-            id="keyInput"
-            size="1"
-            placeholder="Enter key here to save and use"
-          />
-          <button id="saveButton" type="submit">Save</button>
-        </label>
+      <form id="keyForm" class="key-form">
+        <label for="keyInput">Key</label>
+        <input
+          id="keyInput"
+          type="password"
+          size="1"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Enter your key"
+        />
+        <button id="showKeyButton" type="button" aria-pressed="false">
+          Show
+        </button>
+        <button id="saveKeyButton" type="submit">Save</button>
+        <button id="removeKeyButton" type="button">Remove</button>
+        <span id="keyStatus" aria-live="polite"></span>
       </form>
       <div>
         <button id="uploadButton">Upload All!</button>
@@ -109,7 +131,7 @@ import Navbar from "../components/Navbar.astro";
         class="intake-entries hidden"
         aria-live="polite"
       ></ul>
-      <div id="fileCountDisplay"></div>
+      <ul id="selectedFilesDisplay" class="selected-files hidden"></ul>
       <div>
         <button id="copyAllButton">Copy all!</button>
         <button id="clearButton">Clear</button>
@@ -139,13 +161,35 @@ import Navbar from "../components/Navbar.astro";
         import { getMessageOrToString } from "../lib/error";
         import { assertOk } from "../lib/http";
         import { bindActionButton, COPIED_LABEL, copyText } from "../lib/action";
+        import { showUndoNotice } from "../lib/undoNotice";
 
         interface UploadedFile {
           readonly name: string;
           readonly url: string;
         }
+
+        const UPLOADED_FILES_KEY = "files-uploaded";
+
+        function loadUploadedFiles(): UploadedFile[] {
+          let parsed: unknown;
+          try {
+            parsed = JSON.parse(localStorage.getItem(UPLOADED_FILES_KEY) ?? "[]");
+          } catch {
+            return [];
+          }
+          if (!Array.isArray(parsed)) return [];
+          return parsed.filter(
+            (item): item is UploadedFile =>
+              typeof item === "object" &&
+              item !== null &&
+              typeof item.name === "string" &&
+              typeof item.url === "string",
+          );
+        }
+
         const files: File[] = [];
-        const urls: UploadedFile[] = [];
+        /** Every upload's URL, kept across reloads; this is the only record of them. */
+        const urls: UploadedFile[] = loadUploadedFiles();
 
         const statusDisplay = document.getElementById(
           "statusDisplay",
@@ -161,21 +205,48 @@ import Navbar from "../components/Navbar.astro";
         const showFailure = makeShowFunction("status-failure");
         const showInfo = makeShowFunction("status-info");
 
-        const fileCountDisplay = document.getElementById(
-          "fileCountDisplay",
-        ) as HTMLDivElement;
+        const selectedFilesDisplay = document.getElementById(
+          "selectedFilesDisplay",
+        ) as HTMLUListElement;
         const filesDisplay = document.getElementById(
           "filesDisplay",
         ) as HTMLDivElement;
-        function updateFileCount() {
-          fileCountDisplay.innerText = `${files.length} file(s) to be uploaded`;
-          showSuccess(
-            `${files.length} files ready for upload! Click 'Upload All' to upload.`,
+        const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte"];
+        function formatSize(bytes: number) {
+          const exponent = Math.min(
+            Math.floor(Math.log(Math.max(bytes, 1)) / Math.log(1024)),
+            BYTE_UNITS.length - 1,
           );
+          return new Intl.NumberFormat(undefined, {
+            style: "unit",
+            unit: BYTE_UNITS[exponent] ?? "byte",
+            unitDisplay: "short",
+            maximumFractionDigits: 1,
+          }).format(bytes / 1024 ** exponent);
+        }
+        function updateSelectedFiles() {
+          selectedFilesDisplay.classList.toggle("hidden", !files.length);
+          selectedFilesDisplay.replaceChildren(
+            ...files.map((file) => {
+              const item = document.createElement("li");
+              const size = document.createElement("span");
+              size.className = "selected-file-size";
+              size.textContent = ` (${formatSize(file.size)})`;
+              item.append(file.name, size);
+              return item;
+            }),
+          );
+          if (files.length) {
+            showInfo(
+              `${files.length} ${files.length === 1 ? "file" : "files"} selected. Click 'Upload All!' to upload.`,
+            );
+          } else {
+            showInfo("Choose, drop or paste files to upload.");
+          }
         }
         function setFiles(newFiles: File[]) {
           files.splice(0, files.length, ...newFiles);
-          updateFileCount();
+          updateSelectedFiles();
         }
         setFiles([]);
         const includeFileNamesCheckbox = document.getElementById(
@@ -231,9 +302,18 @@ import Navbar from "../components/Navbar.astro";
           );
         }
         updateUrlsDisplay();
+        addEventListener("storage", (event) => {
+          if (event.key !== UPLOADED_FILES_KEY) return;
+          urls.splice(0, urls.length, ...loadUploadedFiles());
+          updateUrlsDisplay();
+        });
+        function onUrlsChanged() {
+          localStorage.setItem(UPLOADED_FILES_KEY, JSON.stringify(urls));
+          updateUrlsDisplay();
+        }
         function pushUploadedFile(file: UploadedFile) {
           urls.push(file);
-          updateUrlsDisplay();
+          onUrlsChanged();
         }
 
         const copyAllButton = document.getElementById(
@@ -245,8 +325,16 @@ import Navbar from "../components/Navbar.astro";
           "clearButton",
         ) as HTMLButtonElement;
         function clearUrls() {
-          urls.splice(0, urls.length);
-          updateUrlsDisplay();
+          if (!urls.length) return;
+          const cleared = urls.splice(0, urls.length);
+          onUrlsChanged();
+          showUndoNotice({
+            message: `Cleared ${cleared.length} uploaded ${cleared.length === 1 ? "URL" : "URLs"}`,
+            undo: () => {
+              urls.unshift(...cleared);
+              onUrlsChanged();
+            },
+          });
         }
         clearButton.addEventListener("click", clearUrls);
 
@@ -260,39 +348,79 @@ import Navbar from "../components/Navbar.astro";
         }
         filesInput.addEventListener("input", onFileInput);
 
+        const KEY_STORAGE_KEY = "files-key";
         function getKey() {
-          return localStorage.getItem("files-key");
-        }
-        function setKey(key: string) {
-          localStorage.setItem("files-key", key);
+          return localStorage.getItem(KEY_STORAGE_KEY) ?? "";
         }
         function hasKey() {
           return Boolean(getKey());
-        }
-        if (hasKey()) {
-          showInfo("Drag files (or click the file picker above) to upload!");
-        } else {
-          showFailure("You need a key to use this uploader!");
         }
 
         const keyInput = document.getElementById(
           "keyInput",
         ) as HTMLInputElement;
-        function updateKeyInputPlaceholder() {
-          keyInput.placeholder = hasKey()
-            ? "Key found! You're all set!"
-            : "Enter key here to save and use";
+        const keyStatus = document.getElementById("keyStatus") as HTMLSpanElement;
+        const showKeyButton = document.getElementById(
+          "showKeyButton",
+        ) as HTMLButtonElement;
+        const saveKeyButton = document.getElementById(
+          "saveKeyButton",
+        ) as HTMLButtonElement;
+        const removeKeyButton = document.getElementById(
+          "removeKeyButton",
+        ) as HTMLButtonElement;
+        function updateKeyControls() {
+          const saved = getKey();
+          const typed = keyInput.value.trim();
+          saveKeyButton.disabled = !typed || typed === saved;
+          removeKeyButton.disabled = !saved;
+          if (!saved) {
+            keyStatus.textContent = "No key saved. You need one to upload.";
+            keyStatus.className = "status-failure";
+          } else if (typed !== saved) {
+            keyStatus.textContent = "Not saved yet.";
+            keyStatus.className = "status-info";
+          } else {
+            keyStatus.textContent = "Key saved.";
+            keyStatus.className = "status-success";
+          }
         }
-        updateKeyInputPlaceholder();
+        function setKey(key: string) {
+          if (key) localStorage.setItem(KEY_STORAGE_KEY, key);
+          else localStorage.removeItem(KEY_STORAGE_KEY);
+          keyInput.value = key;
+          updateKeyControls();
+        }
+        keyInput.value = getKey();
+        updateKeyControls();
+        keyInput.addEventListener("input", updateKeyControls);
+        addEventListener("storage", (event) => {
+          if (event.key === KEY_STORAGE_KEY) updateKeyControls();
+        });
+
+        showKeyButton.addEventListener("click", () => {
+          const show = keyInput.type === "password";
+          keyInput.type = show ? "text" : "password";
+          showKeyButton.textContent = show ? "Hide" : "Show";
+          showKeyButton.setAttribute("aria-pressed", String(show));
+        });
 
         const keyForm = document.getElementById("keyForm") as HTMLFormElement;
-        function onKeyFormSubmit(event: SubmitEvent) {
+        keyForm.addEventListener("submit", (event) => {
           event.preventDefault();
-          setKey(keyInput.value);
-          keyInput.value = "";
-          updateKeyInputPlaceholder();
-        }
-        keyForm.addEventListener("submit", onKeyFormSubmit);
+          const typed = keyInput.value.trim();
+          if (typed) setKey(typed);
+        });
+
+        removeKeyButton.addEventListener("click", () => {
+          const removed = getKey();
+          if (!removed) return;
+          setKey("");
+          showUndoNotice({
+            message: "Removed the saved key",
+            undo: () => setKey(removed),
+          });
+        });
 
         async function uploadFile(file: File) {
           const response = await fetch("https://api.sillie.st/files", {

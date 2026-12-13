@@ -21,7 +21,7 @@ import {
   chubAddTopicToUrl,
 } from "./chubHelpers";
 import { formatNumberWithMagnitude } from "../../lib/number";
-import { clickedImageSource } from "../../lib/html";
+import { clickedImageSource, isPlainClick } from "../../lib/html";
 import ImagePreview from "../../components/ImagePreview.vue";
 import ActionButton from "../../components/ActionButton.vue";
 
@@ -95,7 +95,7 @@ const blurred = computed(
       <a
         :href="chubAddCardFullPathToUrl(card.fullPath)"
         @click="
-          !$event.ctrlKey &&
+          isPlainClick($event) &&
           (emit('openInFullscreen', card.fullPath), $event.preventDefault())
         "
       >
@@ -152,7 +152,7 @@ const blurred = computed(
           :href="chubAddAuthorToUrl(author)"
           class="button"
           @click="
-            !$event.ctrlKey &&
+            isPlainClick($event) &&
             (emit('searchByAuthor', author), $event.preventDefault())
           "
         >
@@ -165,7 +165,7 @@ const blurred = computed(
           :href="chubAddCardFullPathToUrl(parent)"
           class="button"
           @click="
-            !$event.ctrlKey &&
+            isPlainClick($event) &&
             (emit('openInFullscreen', parent), $event.preventDefault())
           "
         >
@@ -188,7 +188,7 @@ const blurred = computed(
         class="chub-card-preview-topic button"
         :href="chubAddTopicToUrl('NSFW')"
         @click="
-          !$event.ctrlKey && (emit('addTopic', 'NSFW'), $event.preventDefault())
+          isPlainClick($event) && (emit('addTopic', 'NSFW'), $event.preventDefault())
         "
         :title="isShadowNsfw ? 'Shadow NSFW' : 'NSFW'"
       >
@@ -199,7 +199,7 @@ const blurred = computed(
         class="chub-card-preview-topic button"
         :href="chubAddTopicToUrl('NSFL')"
         @click="
-          !$event.ctrlKey && (emit('addTopic', 'NSFL'), $event.preventDefault())
+          isPlainClick($event) && (emit('addTopic', 'NSFL'), $event.preventDefault())
         "
         :title="isShadowNsfl ? 'Shadow NSFL' : 'NSFL'"
       >
@@ -215,7 +215,7 @@ const blurred = computed(
           class="chub-card-preview-topic button"
           :href="chubAddTopicToUrl(tag)"
           @click="
-            !$event.ctrlKey && (emit('addTopic', tag), $event.preventDefault())
+            isPlainClick($event) && (emit('addTopic', tag), $event.preventDefault())
           "
           :title="tag"
         >
@@ -228,7 +228,7 @@ const blurred = computed(
           class="chub-card-preview-topic button"
           :href="chubAddTopicToUrl(topic)"
           @click="
-            !$event.ctrlKey &&
+            isPlainClick($event) &&
             (emit('addTopic', topic), $event.preventDefault())
           "
         >

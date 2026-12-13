@@ -30,6 +30,7 @@ import {
 } from "@tanstack/vue-query";
 import { chubQueryOptions } from "./chubQuery";
 import ChubCard from "./ChubCard.vue";
+import ChubPageControls from "./ChubPageControls.vue";
 import ModalDialog from "../../components/ModalDialog.vue";
 import QueryState from "../../components/QueryState.vue";
 import CopyButton from "../../components/CopyButton.vue";
@@ -70,6 +71,15 @@ provide(chubProviderKey, {
 const moreControlsId = useId();
 const apiKeyControlsId = useId();
 
+const DEFAULT_MIN_TOKENS = 200;
+const DEFAULT_MAX_TOKENS = 100_000;
+
+/** The number a changed number input holds, or `fallback` if it is empty or invalid. */
+const changedNumber = (event: Event, fallback: number) => {
+  const value = (event.target as HTMLInputElement).valueAsNumber;
+  return Number.isFinite(value) && value >= 0 ? value : fallback;
+};
+
 const {
   searchParams,
   params: {
@@ -102,7 +112,14 @@ const {
   },
 } = useComputedSearchParams(
   {
-    page: { type: "number", defaultValue: 1 },
+    page: {
+      type: "number",
+      defaultValue: 1,
+      sanitize: (value) => {
+        const page = Number(unwrapPossibleSingleton(value));
+        return Number.isInteger(page) && page >= 1 ? page : 1;
+      },
+    },
     cursor: { type: "string", hideWhenDefault: false },
     search: { type: "string" },
     author: { type: "string" },
@@ -121,8 +138,8 @@ const {
     },
     asc: { type: "boolean" },
     max_days_ago: { type: "number" },
-    min_tokens: { type: "number", defaultValue: 200 },
-    max_tokens: { type: "number", defaultValue: 100_000 },
+    min_tokens: { type: "number", defaultValue: DEFAULT_MIN_TOKENS },
+    max_tokens: { type: "number", defaultValue: DEFAULT_MAX_TOKENS },
     exclude_mine: { type: "boolean", defaultValue: true },
     include_forks: { type: "boolean", defaultValue: true },
     require_custom_prompt: { type: "boolean" },
@@ -246,7 +263,7 @@ const query = computed<ChubCardQuery>(() => {
           `Unexpected query type: ${queryType.value}. Defaulting to 'search'.`,
         );
       }
-      const { cursor, ...rest } = params.value;
+      const { cursor, page: _rawPage, ...rest } = params.value;
       return {
         type: "search",
         params: {
@@ -259,25 +276,13 @@ const query = computed<ChubCardQuery>(() => {
           ...(includeForks.value && { include_forks: true }),
           ...(cursor ? { cursor: cursor as ChubEncodedCursor } : undefined),
           ...rest,
+          ...(page.value > 1 && { page: page.value }),
         },
       };
     }
   }
 });
 
-watchEffect(async () => {
-  if ("cursor" in searchParams && page.value && page.value > 1) {
-    const clonedQuery = structuredClone(toRaw(query.value));
-    if (!clonedQuery.params?.page) return;
-    clonedQuery.params = {
-      ...clonedQuery.params,
-      page: clonedQuery.params.page - 1,
-    };
-    const results = await chubGetCardsByQuery(clonedQuery);
-    page.value = 1; // Clear page parameter if using cursor pagination
-    cursor.value = results.cursor ?? "";
-  }
-});
 
 const fullscreenCardQuery = useQuery({
   queryKey: ["chubGetCard", fullscreenCardId] as const,
@@ -310,6 +315,66 @@ const cardsQuery = useQuery(
     placeholderData: keepPreviousData,
   }),
 );
+
+/** Continuous pages are reached through cursors (see `ChubPageControls`). */
+const isContinuous = computed(() => "cursor" in searchParams);
+
+const isFirstPage = computed(() =>
+  isContinuous.value ? !cursor.value : page.value <= 1,
+);
+
+const hasNextPage = computed(() => {
+  const data = cardsQuery.data.value;
+  if (!data || data.nodes.length === 0) return false;
+  return isContinuous.value ? Boolean(data.cursor) : true;
+});
+
+const goToFirstPage = () => {
+  if (isContinuous.value) cursor.value = "";
+  else page.value = 1;
+};
+
+const goToNextPage = () => {
+  const nextCursor = cardsQuery.data.value?.cursor;
+  if (!isContinuous.value) page.value += 1;
+  else if (nextCursor) cursor.value = nextCursor;
+};
+
+/** Continuous mode starts where the current numbered page does. */
+const toggleContinuous = async () => {
+  if (isContinuous.value) {
+    delete searchParams.cursor;
+    return;
+  }
+  const startCursor = page.value > 1 ? await cursorForPage(page.value) : "";
+  page.value = 1;
+  cursor.value = startCursor;
+};
+
+/** The cursor at which numbered page `target` of the current query starts. */
+const cursorForPage = async (target: number): Promise<string> => {
+  const current = query.value;
+  const previousPage: ChubCardQuery =
+    current.type === "search"
+      ? (() => {
+          const { cursor: _cursor, ...params } = current.params;
+          return { type: "search", params: { ...params, page: target - 1 } };
+        })()
+      : { type: "timeline", params: { page: target - 1 } };
+  const results = await chubGetCardsByQuery(previousPage);
+  if (!results.cursor || results.nodes.length === 0) {
+    throw new Error(`there is no page ${target}`);
+  }
+  return results.cursor;
+};
+
+const goToPage = async (target: number) => {
+  if (!isContinuous.value) {
+    page.value = target;
+    return;
+  }
+  cursor.value = target === 1 ? "" : await cursorForPage(target);
+};
 
 // For shadow nsfw detection
 const withoutNsfwQuery = computed((): ChubCardQuery => {
@@ -424,44 +489,17 @@ const CHUB_KEY_SNIPPET = `navigator.clipboard.writeText(localStorage.getItem('UR
           "
         />
       </label>
-      <div class="chub-page-controls buttons">
-        <template v-if="'cursor' in searchParams">
-          <button @click="cursor = ''">«</button>
-          <span>
-            Page
-            <input
-              type="number"
-              @change="
-                // @ts-expect-error event targets are not well typed in vue
-                page = $event.target.valueAsNumber
-              "
-            />
-          </span>
-          <button @click="cursor = cardsQuery.data.value?.cursor ?? ''">
-            &rsaquo;
-          </button>
-          <button @click="delete searchParams.cursor">
-            To normal pagination
-          </button>
-        </template>
-        <template v-else>
-          <button @click="page = 1">«</button>
-          <button @click="page -= 1">&lsaquo;</button>
-          <label>
-            Page
-            <input
-              type="number"
-              :value="page"
-              @change="
-                // @ts-expect-error event targets are not well typed in vue
-                page = $event.target.valueAsNumber
-              "
-            />
-          </label>
-          <button @click="page += 1">&rsaquo;</button>
-          <button @click="cursor = ''">To cursor pagination</button>
-        </template>
-      </div>
+      <ChubPageControls
+        :continuous="isContinuous"
+        :page="page"
+        :is-first-page="isFirstPage"
+        :has-next-page="hasNextPage"
+        :go-to-page="goToPage"
+        @first="goToFirstPage"
+        @previous="page -= 1"
+        @next="goToNextPage"
+        :toggle-mode="toggleContinuous"
+      />
       <div class="chub-more-controls-container">
         <button
           class="chub-show-more-controls"
@@ -520,7 +558,8 @@ const CHUB_KEY_SNIPPET = `navigator.clipboard.writeText(localStorage.getItem('UR
             <label>
               Max days ago
               <input
-                v-model="maxDaysAgo"
+                :value="maxDaysAgo || undefined"
+                @change="maxDaysAgo = changedNumber($event, 0)"
                 type="number"
                 min="0"
                 placeholder="Maximum days ago"
@@ -530,7 +569,8 @@ const CHUB_KEY_SNIPPET = `navigator.clipboard.writeText(localStorage.getItem('UR
             <label>
               Min tokens
               <input
-                v-model="minTokens"
+                :value="minTokens"
+                @change="minTokens = changedNumber($event, DEFAULT_MIN_TOKENS)"
                 type="number"
                 min="0"
                 placeholder="Minimum tokens"
@@ -540,7 +580,8 @@ const CHUB_KEY_SNIPPET = `navigator.clipboard.writeText(localStorage.getItem('UR
             <label>
               Max tokens
               <input
-                v-model="maxTokens"
+                :value="maxTokens"
+                @change="maxTokens = changedNumber($event, DEFAULT_MAX_TOKENS)"
                 type="number"
                 min="0"
                 placeholder="Maximum tokens"
@@ -768,44 +809,17 @@ const CHUB_KEY_SNIPPET = `navigator.clipboard.writeText(localStorage.getItem('UR
         </div>
       </QueryState>
     </div>
-    <div class="chub-page-controls buttons">
-      <template v-if="'cursor' in searchParams">
-        <button @click="cursor = ''">«</button>
-        <span>
-          Page
-          <input
-            type="number"
-            @change="
-              // @ts-expect-error event targets are not well typed in vue
-              page = $event.target.valueAsNumber
-            "
-          />
-        </span>
-        <button @click="cursor = cardsQuery.data.value?.cursor ?? ''">
-          &rsaquo;
-        </button>
-        <button @click="delete searchParams.cursor">
-          To normal pagination
-        </button>
-      </template>
-      <template v-else>
-        <button @click="page = 1">«</button>
-        <button @click="page -= 1">&lsaquo;</button>
-        <label>
-          Page
-          <input
-            type="number"
-            :value="page"
-            @change="
-              // @ts-expect-error event targets are not well typed in vue
-              page = $event.target.valueAsNumber
-            "
-          />
-        </label>
-        <button @click="page += 1">&rsaquo;</button>
-        <button @click="cursor = ''">To cursor pagination</button>
-      </template>
-    </div>
+    <ChubPageControls
+      :continuous="isContinuous"
+      :page="page"
+      :is-first-page="isFirstPage"
+      :has-next-page="hasNextPage"
+      :go-to-page="goToPage"
+      @first="goToFirstPage"
+      @previous="page -= 1"
+      @next="goToNextPage"
+      :toggle-mode="toggleContinuous"
+    />
   </div>
   <ModalDialog
     v-if="fullscreenCardId != null"

@@ -4,12 +4,40 @@ import { markdownToHtml } from "../../lib/markdown";
 import type { GalleryItem } from "./types";
 import ModalDialog from "../../components/ModalDialog.vue";
 
-const props = defineProps<{ item: GalleryItem }>();
-const emit = defineEmits<{ close: [] }>();
-
-const { item } = props;
+const props = defineProps<{
+  item: GalleryItem;
+  /** Where the item is in the gallery, e.g. "3 of 10". */
+  position: string;
+  hasPrevious: boolean;
+  hasNext: boolean;
+}>();
+const emit = defineEmits<{ close: []; previous: []; next: [] }>();
 
 const infoHidden = ref(false);
+
+/** Elements that use the arrow keys themselves. */
+const ARROW_KEY_CONSUMERS = "input, textarea, select, video, audio";
+
+const onKeydown = (event: KeyboardEvent) => {
+  if (
+    event.defaultPrevented ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    (event.target instanceof Element &&
+      event.target.closest(ARROW_KEY_CONSUMERS))
+  ) {
+    return;
+  }
+  if (event.key === "ArrowLeft" && props.hasPrevious) {
+    event.preventDefault();
+    emit("previous");
+  } else if (event.key === "ArrowRight" && props.hasNext) {
+    event.preventDefault();
+    emit("next");
+  }
+};
 </script>
 
 <template>
@@ -17,6 +45,7 @@ const infoHidden = ref(false);
     class="GalleryItemFull"
     label="Gallery item"
     @close="emit('close')"
+    @keydown="onKeydown"
   >
     <img
       v-if="item.url && (item.type === 'image' || item.type == null)"
@@ -82,6 +111,27 @@ const infoHidden = ref(false);
     >
       Open Original
     </a>
+    <template v-if="hasPrevious || hasNext">
+      <button
+        class="nav-button nav-previous"
+        aria-label="Previous item"
+        title="Previous (←)"
+        :disabled="!hasPrevious"
+        @click="emit('previous')"
+      >
+        ‹
+      </button>
+      <button
+        class="nav-button nav-next"
+        aria-label="Next item"
+        title="Next (→)"
+        :disabled="!hasNext"
+        @click="emit('next')"
+      >
+        ›
+      </button>
+      <span class="position">{{ position }}</span>
+    </template>
   </ModalDialog>
 </template>
 
@@ -143,6 +193,42 @@ const infoHidden = ref(false);
   top: 10px;
   left: 40px;
   padding: 0.5em 1em;
+}
+
+.nav-button {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 1;
+  width: 1.5em;
+  height: 1.5em;
+  padding: 0;
+  font-size: 2.5em;
+  line-height: 1;
+  border-radius: 50%;
+  background-color: var(--bg-secondary-opaque);
+}
+
+.nav-button:disabled {
+  opacity: 0.3;
+}
+
+.nav-previous {
+  left: 10px;
+}
+
+.nav-next {
+  right: 10px;
+}
+
+.position {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  translate: -50% 0;
+  padding: 0.2em 0.6em;
+  border-radius: var(--radius-default);
+  background-color: var(--bg-secondary-opaque);
 }
 
 .gallery-item-full-author {

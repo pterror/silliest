@@ -5,6 +5,7 @@ import {
   reactive,
   ref,
   useTemplateRef,
+  watch,
   watchEffect,
 } from "vue";
 import {
@@ -35,7 +36,7 @@ import TabTitle from "../../components/TabTitle.vue";
 import ImagePreview from "../../components/ImagePreview.vue";
 import ActionButton from "../../components/ActionButton.vue";
 import QueryState from "../../components/QueryState.vue";
-import { clickedImageSource } from "../../lib/html";
+import { clickedImageSource, isPlainClick } from "../../lib/html";
 
 const props = defineProps<{
   card: ChubCard<true>;
@@ -166,12 +167,23 @@ const downloadVersionJson = async (version: ChubCommit) => {
 
 const location = useBrowserLocation();
 
-const hash = computed({
-  get() {
-    return location.value.hash?.replace(/^#/, "") ?? "";
+/**
+ * The selected tab, kept in the URL hash so links can open a tab. Changing
+ * tabs replaces the history entry, so Back leaves the card rather than
+ * stepping through its tabs.
+ */
+const selectedTab = ref(location.value.hash?.replace(/^#/, "") ?? "");
+watch(
+  () => location.value.hash,
+  (value) => {
+    selectedTab.value = value?.replace(/^#/, "") ?? "";
   },
+);
+const hash = computed({
+  get: () => selectedTab.value,
   set(value) {
-    location.value.hash = value;
+    selectedTab.value = value;
+    history.replaceState(history.state, "", `#${value}`);
   },
 });
 
@@ -248,7 +260,7 @@ watchEffect(() => {
           class="chub-card-topic button"
           :href="chubAddTopicToUrl('NSFW')"
           @click="
-            !$event.ctrlKey &&
+            isPlainClick($event) &&
               (emit('addTopic', 'NSFW'), $event.preventDefault())
           "
           :title="isShadowNsfw ? 'Shadow NSFW' : 'NSFW'"
@@ -260,7 +272,7 @@ watchEffect(() => {
           class="chub-card-topic button"
           :href="chubAddTopicToUrl('NSFL')"
           @click="
-            !$event.ctrlKey &&
+            isPlainClick($event) &&
               (emit('addTopic', 'NSFL'), $event.preventDefault())
           "
           :title="isShadowNsfl ? 'Shadow NSFL' : 'NSFL'"
@@ -273,7 +285,7 @@ watchEffect(() => {
             class="chub-card-topic button"
             :href="chubAddTopicToUrl(topic)"
             @click="
-              !$event.ctrlKey &&
+              isPlainClick($event) &&
                 (emit('addTopic', topic), $event.preventDefault())
             "
           >
@@ -288,7 +300,7 @@ watchEffect(() => {
           :href="chubAddCardFullPathToUrl(parent)"
           class="button"
           @click="
-            !$event.ctrlKey &&
+            isPlainClick($event) &&
               (emit('openInFullscreen', parent), $event.preventDefault())
           "
         >

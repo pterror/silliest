@@ -350,6 +350,35 @@ blockquote::before {
   margin-left: auto;
 }
 
+/* Undo notices: created by src/lib/undoNotice.ts. */
+
+.undo-notices {
+  position: fixed;
+  bottom: 1em;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 1001;
+  display: flex;
+  flex-flow: column;
+  gap: 0.5em;
+  width: max-content;
+  max-width: calc(100vw - 2em);
+}
+
+.undo-notice {
+  display: flex;
+  gap: 0.75em;
+  align-items: center;
+  padding: 0.5em 0.75em;
+  border-radius: var(--radius-default);
+  background-color: var(--bg-secondary-opaque);
+  box-shadow: 0 0.25em 1em var(--bg-darken);
+}
+
+.undo-notice-message {
+  overflow-wrap: anywhere;
+}
+
 /* Async state: shared by `ActionButton.vue`, `QueryState.vue` and pages/files.astro. */
 
 .error-message {

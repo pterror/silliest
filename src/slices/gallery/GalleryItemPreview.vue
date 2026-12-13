@@ -1,19 +1,26 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import type { GalleryItem } from "./types";
-import GalleryItemFull from "./GalleryItemFull.vue";
 import { markdownToHtml } from "../../lib/markdown";
 
 const props = defineProps<{ item: GalleryItem }>();
-const { item } = props;
+const emit = defineEmits<{ open: [] }>();
 
-const fullscreenViewVisible = ref(false);
+const thumbnailUrl = computed(
+  () => props.item.thumbnailUrl || props.item.url,
+);
 
-const thumbnailUrl = computed(() => item.thumbnailUrl || item.url);
+/** Links inside the preview (the author's, or in the title's markdown) only follow the link. */
+const onClick = (event: MouseEvent) => {
+  if (event.target instanceof Element && event.target.closest("a[href]")) {
+    return;
+  }
+  emit("open");
+};
 </script>
 
 <template>
-  <div class="GalleryItemPreview" @click="fullscreenViewVisible = true">
+  <div class="GalleryItemPreview" @click="onClick">
     <img
       v-if="
         thumbnailUrl ||
@@ -56,11 +63,6 @@ const thumbnailUrl = computed(() => item.thumbnailUrl || item.url);
       </a>
     </div>
   </div>
-  <GalleryItemFull
-    v-if="fullscreenViewVisible"
-    :item="item"
-    @close="fullscreenViewVisible = false"
-  />
 </template>
 
 <style scoped>

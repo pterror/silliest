@@ -77,6 +77,20 @@ const swipeRight = (entry: SillyTavernChatlogEntry, i: number) => {
   swipeMessageIndex.value = i;
 };
 
+/** Messages after the one showing another swipe, which continued from its original swipe. */
+const hiddenLaterMessages = computed(() =>
+  swipeMessageIndex.value === undefined
+    ? 0
+    : props.messages
+        .slice(swipeMessageIndex.value + 1)
+        .filter((entry) => entry.mes || entry.swipes).length,
+);
+
+const showOriginalSwipe = () => {
+  swipeIndex.value = undefined;
+  swipeMessageIndex.value = undefined;
+};
+
 const previewClickedImage = (event: MouseEvent) => {
   const source = clickedImageSource(event);
   if (source) previewImage.value = source;
@@ -142,6 +156,7 @@ const previewClickedImage = (event: MouseEvent) => {
           >
             <button
               class="chat-tab-message-swipe-left"
+              aria-label="Previous swipe"
               @click="swipeLeft(entry, i)"
             >
               &lt;
@@ -157,6 +172,7 @@ const previewClickedImage = (event: MouseEvent) => {
             </div>
             <button
               class="chat-tab-message-swipe-right"
+              aria-label="Next swipe"
               @click="swipeRight(entry, i)"
             >
               &gt;
@@ -164,6 +180,13 @@ const previewClickedImage = (event: MouseEvent) => {
           </div>
         </div>
       </template>
+      <p v-if="hiddenLaterMessages > 0" class="chat-tab-hidden-notice">
+        {{ hiddenLaterMessages }} later
+        {{ hiddenLaterMessages === 1 ? "message is" : "messages are" }} hidden
+        because the chat continued from message #{{ swipeMessageIndex }}'s
+        original swipe.
+        <button @click="showOriginalSwipe">Show original swipe</button>
+      </p>
     </div>
   </div>
   <ImagePreview
@@ -183,6 +206,14 @@ const previewClickedImage = (event: MouseEvent) => {
   flex-flow: column nowrap;
   gap: 0.5em;
   max-width: 70ch;
+}
+
+.chat-tab-hidden-notice {
+  margin: 0;
+  padding: 1em;
+  border: 1px dashed var(--bg-tertiary);
+  border-radius: var(--radius-small);
+  text-align: center;
 }
 
 .chat-tab-message {

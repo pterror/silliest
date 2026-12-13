@@ -3,6 +3,7 @@ import { computedAsync } from "@vueuse/core";
 import { parseGalleryFromBase64 } from "./format";
 import { computed, ref, watchEffect } from "vue";
 import GalleryItemPreview from "./GalleryItemPreview.vue";
+import GalleryItemFull from "./GalleryItemFull.vue";
 import { markdownToHtml } from "../../lib/markdown";
 import { getMessageOrToString } from "../../lib/error";
 
@@ -28,6 +29,14 @@ const showEditButton = computed(
 );
 
 const editUrl = `/gallery/create#${encodedGallery}`;
+
+/** The item shown in the full view, if it is open. */
+const openIndex = ref<number>();
+const openItem = computed(() =>
+  openIndex.value === undefined
+    ? undefined
+    : gallery.value?.items[openIndex.value],
+);
 </script>
 
 <template>
@@ -55,8 +64,19 @@ const editUrl = `/gallery/create#${encodedGallery}`;
         v-for="(item, i) in gallery.items"
         :key="i"
         :item="item"
+        @open="openIndex = i"
       />
     </div>
+    <GalleryItemFull
+      v-if="openItem && openIndex !== undefined"
+      :item="openItem"
+      :position="`${openIndex + 1} of ${gallery.items.length}`"
+      :has-previous="openIndex > 0"
+      :has-next="openIndex < gallery.items.length - 1"
+      @previous="openIndex -= 1"
+      @next="openIndex += 1"
+      @close="openIndex = undefined"
+    />
   </div>
   <div v-else-if="error" class="Gallery error">
     <div>

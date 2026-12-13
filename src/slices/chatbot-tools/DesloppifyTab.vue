@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { encode, type DecodedPng } from "fast-png";
+import { diffWordsWithSpace } from "diff";
 import type { TavernCard } from "./types";
 import {
   computed,
@@ -8,13 +9,20 @@ import {
   ref,
   toRaw,
   useId,
+  useTemplateRef,
 } from "vue";
 import {
   ALL_LINE_PROCESSORS,
-  DEFAULT_LINE_PROCESSORS,
+  LINE_PROCESSOR_INFO,
   desloppify,
 } from "./desloppify";
+import {
+  cardDescription,
+  cardName,
+  type DesloppifyEdits,
+} from "./desloppifyEdits";
 import { unsafeEntries } from "../../lib/object";
+import { showUndoNotice } from "../../lib/undoNotice";
 import TabTitle from "../../components/TabTitle.vue";
 import ImagePreview from "../../components/ImagePreview.vue";
 
@@ -22,10 +30,13 @@ const props = defineProps<{
   readonly file: File;
   readonly png: DecodedPng;
   readonly card: TavernCard;
+  /** Owned by the parent and edited in place, so it survives this tab. */
+  readonly edits: DesloppifyEdits;
   readonly defaultChecked: boolean;
 }>();
 const emit = defineEmits<{
   close: [];
+  downloaded: [];
 }>();
 
 const title = computed(() =>
@@ -35,31 +46,25 @@ const title = computed(() =>
   ),
 );
 
-/** The user's edits to the processed description; unset means follow the processors. */
-const editedDescription = ref<string | undefined>(undefined);
 const newTag = ref("");
 const processorListId = useId();
 const fullscreenPreviewVisible = ref(false);
 
-const tags = ref<string[]>(
-  "data" in props.card ? [...props.card.data.tags] : [],
+const trimmedNewTag = computed(() => newTag.value.trim());
+const duplicateTag = computed(() =>
+  props.edits.tags.find(
+    (tag) =>
+      tag.localeCompare(trimmedNewTag.value, undefined, {
+        sensitivity: "base",
+      }) === 0,
+  ),
 );
-const name = ref(
-  "data" in props.card ? props.card.data.name : props.card.name,
-);
-
 const cannotSubmitTag = computed(
-  () =>
-    !newTag.value ||
-    tags.value.some(
-      (tag) =>
-        tag.localeCompare(newTag.value, undefined, { sensitivity: "base" }) ===
-        0,
-    ),
+  () => !trimmedNewTag.value || duplicateTag.value !== undefined,
 );
 const addTag = () => {
-  if (!newTag.value) return;
-  tags.value.push(newTag.value);
+  if (cannotSubmitTag.value) return;
+  props.edits.tags.push(trimmedNewTag.value);
   newTag.value = "";
 };
 
@@ -74,8 +79,6 @@ onUnmounted(() => {
   URL.revokeObjectURL(imageUrl.value);
 });
 
-const lineProcessors = ref(structuredClone(DEFAULT_LINE_PROCESSORS));
-
 const chubUrl = computed(() => {
   if (!("data" in props.card)) return;
   const path =
@@ -85,29 +88,57 @@ const chubUrl = computed(() => {
   return `https://chub.ai/characters/${path}`;
 });
 
-const currentDescription = computed(() =>
-  "data" in props.card ? props.card.data.description : props.card.description,
+const currentDescription = computed(() => cardDescription(props.card));
+
+const newDescription = computed(() =>
+  desloppify(currentDescription.value, {
+    name: cardName(props.card),
+    lineProcessors: unsafeEntries(props.edits.lineProcessors).flatMap(
+      ([k, v]) => (v ? [k] : []),
+    ),
+  }),
 );
 
-const newDescription = computed(() => {
-  const name = "data" in props.card ? props.card.data.name : props.card.name;
-  return desloppify(currentDescription.value, {
-    name,
-    lineProcessors: unsafeEntries(lineProcessors.value).flatMap(([k, v]) =>
-      v ? [k] : [],
-    ),
-  });
-});
-
 const outputDescription = computed(
-  () => editedDescription.value ?? newDescription.value,
+  () => props.edits.editedDescription ?? newDescription.value,
 );
 
 const editsOutdated = computed(
   () =>
-    editedDescription.value !== undefined &&
-    editedDescription.value !== newDescription.value,
+    props.edits.editedDescription !== undefined &&
+    props.edits.editedDescription !== newDescription.value,
 );
+
+const discardEdits = () => {
+  const discarded = props.edits.editedDescription;
+  if (discarded === undefined) return;
+  props.edits.editedDescription = undefined;
+  showUndoNotice({
+    message: "Discarded your edits to the processed description",
+    undo: () => {
+      props.edits.editedDescription = discarded;
+    },
+  });
+};
+
+const changes = computed(() =>
+  diffWordsWithSpace(currentDescription.value, outputDescription.value),
+);
+
+const editor = useTemplateRef<HTMLTextAreaElement>("editor");
+const editorBackdrop = useTemplateRef<HTMLDivElement>("editorBackdrop");
+
+/** Keeps the highlights behind the textarea lined up with its text. */
+const syncBackdropScroll = () => {
+  if (!editor.value || !editorBackdrop.value) return;
+  editorBackdrop.value.scrollTop = editor.value.scrollTop;
+  editorBackdrop.value.scrollLeft = editor.value.scrollLeft;
+};
+
+const onEditorInput = (event: Event) => {
+  props.edits.editedDescription = (event.target as HTMLTextAreaElement).value;
+  syncBackdropScroll();
+};
 
 const openInNewTab = (url: string) => {
   window.open(url, "_blank");
@@ -117,11 +148,12 @@ const download = () => {
   const newPngValue = structuredClone(toRaw(props.png));
   const newMetadata = structuredClone(toRaw(props.card));
   const description = outputDescription.value;
+  const { name, tags } = props.edits;
   if ("data" in newMetadata) {
-    newMetadata.data.tags = tags.value;
-    newMetadata.data.name = name.value;
+    newMetadata.data.tags = [...tags];
+    newMetadata.data.name = name;
   } else {
-    newMetadata.name = name.value;
+    newMetadata.name = name;
   }
   if (description !== undefined) {
     if ("data" in newMetadata) {
@@ -159,6 +191,7 @@ const download = () => {
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  emit("downloaded");
 };
 </script>
 
@@ -176,7 +209,13 @@ const download = () => {
       :src="imageUrl"
       @click="fullscreenPreviewVisible = true"
     />
-    <input class="name-input" v-model="name" type="text" placeholder="Name" />
+    <input
+      v-model="edits.name"
+      class="name-input"
+      type="text"
+      placeholder="Name"
+      aria-label="Name"
+    />
     <div class="buttons">
       <button @click.stop="download">Download Fixed Card</button>
       <button v-if="chubUrl != null" @click.stop="openInNewTab(chubUrl)">
@@ -186,71 +225,112 @@ const download = () => {
     <div>
       <button :popovertarget="processorListId">⚙ Processors</button>
       <div :id="processorListId" class="processors" popover>
-        <label v-for="processor in ALL_LINE_PROCESSORS" type="checkbox">
+        <label
+          v-for="processor in ALL_LINE_PROCESSORS"
+          :key="processor"
+          class="processor"
+        >
           <input
+            v-model="edits.lineProcessors[processor]"
             type="checkbox"
-            :checked="lineProcessors[processor]"
-            @input="lineProcessors[processor] = !lineProcessors[processor]"
           />
-          {{ processor }}
+          <span>
+            <span class="processor-label">
+              {{ LINE_PROCESSOR_INFO[processor].label }}
+            </span>
+            <span class="processor-description">
+              {{ LINE_PROCESSOR_INFO[processor].description }}
+            </span>
+          </span>
         </label>
       </div>
     </div>
     <div>
       <span>Tags</span>
       <div class="buttons tags-buttons">
-        <div v-for="tag in tags">
+        <div v-for="(tag, i) in edits.tags" :key="i">
           {{ tag }}
-          <button @click="tags.splice(tags.indexOf(tag), 1)">&times;</button>
+          <button
+            :aria-label="`Remove tag ${tag}`"
+            title="Remove"
+            @click="edits.tags.splice(i, 1)"
+          >
+            &times;
+          </button>
         </div>
-        <form>
+        <form @submit.prevent="addTag">
           <input
+            v-model="newTag"
             class="new-tag-input"
             type="text"
             size="1"
             placeholder="Add new tag..."
-            v-model="newTag"
+            aria-label="New tag"
           />
-          <button
-            type="submit"
-            :disabled="cannotSubmitTag"
-            @click.prevent="addTag"
-          >
-            +
-          </button>
+          <button type="submit" :disabled="cannotSubmitTag">+</button>
         </form>
+        <span v-if="duplicateTag !== undefined" class="error-message">
+          "{{ duplicateTag }}" is already a tag.
+        </span>
       </div>
     </div>
     <div class="diff-view">
-      <span>Current</span>
-      <span class="processed-heading">
-        Processed (edits are saved on download)
-        <button
-          v-if="editedDescription !== undefined"
-          :title="
-            editsOutdated
-              ? 'Your edits replace the processed text. Discard them to see the current processor output.'
-              : 'Discard your edits'
-          "
-          @click="editedDescription = undefined"
-        >
-          Discard edits
-        </button>
-      </span>
-      <div class="text-view-container">
-        <div class="diff-view-before boxed show-newlines">
-          {{ currentDescription }}
+      <div class="diff-column">
+        <span class="diff-heading">
+          Current
+          <span class="diff-legend diff-removed">removed text</span>
+        </span>
+        <div class="diff-text boxed">
+          <template v-for="(change, i) in changes" :key="i">
+            <del v-if="change.removed" class="diff-removed">{{
+              change.value
+            }}</del>
+            <template v-else-if="!change.added">{{ change.value }}</template>
+          </template>
         </div>
       </div>
-      <div class="text-view-container">
-        <textarea
-          class="diff-view-after boxed"
-          aria-label="Processed description"
-          :value="outputDescription"
-          @input="
-            editedDescription = ($event.target as HTMLTextAreaElement).value
-          "
-        />
+      <div class="diff-column">
+        <span class="diff-heading">
+          Processed
+          <span class="diff-legend diff-added">added text</span>
+          (edits are saved on download)
+          <button
+            v-if="edits.editedDescription !== undefined"
+            :title="
+              editsOutdated
+                ? 'Your edits replace the processed text. Discard them to see the current processor output.'
+                : 'Discard your edits'
+            "
+            @click="discardEdits"
+          >
+            Discard edits
+          </button>
+        </span>
+        <div class="editor">
+          <div
+            ref="editorBackdrop"
+            class="editor-backdrop diff-text boxed"
+            aria-hidden="true"
+          >
+            <template v-for="(change, i) in changes" :key="i">
+              <mark v-if="change.added" class="diff-added">{{
+                change.value
+              }}</mark>
+              <template v-else-if="!change.removed">{{
+                change.value
+              }}</template>
+            </template>
+            <br />
+          </div>
+          <textarea
+            ref="editor"
+            class="editor-input diff-text boxed"
+            aria-label="Processed description"
+            :value="outputDescription"
+            @input="onEditorInput"
+            @scroll="syncBackdropScroll"
+          />
+        </div>
       </div>
     </div>
   </div>
@@ -268,34 +348,90 @@ const download = () => {
 }
 
 .diff-view {
+  --bg-diff-added: light-dark(#7fd99a99, #2e8b4a99);
+  --bg-diff-removed: light-dark(#f2959599, #a8383899);
   display: grid;
   gap: 1em;
-  grid-template-columns: repeat(2, 1fr);
-  grid-template-rows: repeat(2, auto);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 30em), 1fr));
 }
 
-.text-view-container {
+.diff-column {
   display: flex;
   flex-flow: column;
   gap: 0.5em;
 }
 
-.diff-view-after {
-  flex: 1 0 auto;
-  min-height: 20em;
-  font: inherit;
-  color: inherit;
-  resize: vertical;
-}
-
-.processed-heading {
+.diff-heading {
   display: flex;
+  flex-flow: row wrap;
   gap: 0.5em;
   align-items: center;
 }
 
+.diff-legend {
+  padding: 0 0.25em;
+  border-radius: var(--radius-small);
+  font-size: 0.9em;
+}
+
+.diff-text {
+  box-sizing: border-box;
+  margin: 0;
+  font: inherit;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.diff-added {
+  color: inherit;
+  background-color: var(--bg-diff-added);
+}
+
+.diff-removed {
+  background-color: var(--bg-diff-removed);
+}
+
+.editor {
+  position: relative;
+  flex: 1 0 auto;
+  display: flex;
+}
+
+/* The backdrop and the textarea lay out the same text identically; both reserve scrollbar space so they wrap alike. */
+.editor-backdrop,
+.editor-input {
+  scrollbar-gutter: stable;
+}
+
+.editor-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-color: transparent;
+  color: transparent;
+  pointer-events: none;
+}
+
+.editor-backdrop .diff-added {
+  color: transparent;
+}
+
+.editor-input {
+  position: relative;
+  width: 100%;
+  min-height: 20em;
+  color: inherit;
+  background: transparent;
+  resize: vertical;
+}
+
 .processors {
   flex-flow: column;
+  gap: 0.5em;
+  max-width: min(40em, calc(100vw - 2em));
+  max-height: 70vh;
+  overflow: auto;
   padding: 1em;
   background: var(--bg-secondary-opaque);
   border-radius: 0.5em;
@@ -305,7 +441,23 @@ const download = () => {
   display: flex;
 }
 
-.tags-buttons > * {
+.processor {
+  display: flex;
+  gap: 0.5em;
+  align-items: baseline;
+}
+
+.processor-label {
+  display: block;
+}
+
+.processor-description {
+  display: block;
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+
+.tags-buttons > :not(.error-message) {
   background-color: var(--bg-secondary);
   padding: 0.25em;
   border-radius: 0.25em;

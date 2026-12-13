@@ -86,7 +86,7 @@ const LINE_PROCESSOR_FUNCTIONS = {
   "Replace Character Field Name With Name": (line) =>
     line.replace(/^\s*{{char}}'?s?\s*:/, "Name:"),
   "Replace Smart Quotes": (line) =>
-    line.replace(/[’]g/, (match) => SMART_QUOTE_REPLACEMENTS[match] ?? match),
+    line.replace(/[‘’“”«»]/g, (match) => SMART_QUOTE_REPLACEMENTS[match] ?? match),
   "Replace Hyphens": (line) => line.replace(/[–—−―‑‒⁃]/g, "-"),
   "Replace Bullet Points": (line) => line.replace(/^(\s*)[•]\s*/, "$1- "),
   "Human Readable Field Name": (line) =>
@@ -114,6 +114,118 @@ const LINE_PROCESSOR_FUNCTIONS = {
 } satisfies Record<string, LineProcessorFunction>;
 
 export const ALL_LINE_PROCESSORS = unsafeKeys(LINE_PROCESSOR_FUNCTIONS);
+
+export interface LineProcessorInfo {
+  readonly label: string;
+  readonly description: string;
+}
+
+/** How each processor is presented to users. */
+export const LINE_PROCESSOR_INFO = {
+  "Remove Preset Instructions": {
+    label: "Remove roleplay instructions",
+    description:
+      'Deletes sentences and [bracketed notes] that tell the AI how to roleplay, e.g. "{{char}} will not speak for {{user}}" or "NSFW is allowed".',
+  },
+  "Remove W++": {
+    label: "Convert W++ to plain fields",
+    description:
+      'Rewrites W++ lines like [Likes("cats" + "tea")] as "Likes: cats, tea".',
+  },
+  "Normalize Field Names": {
+    label: "Standardize field names",
+    description:
+      'Renames "Tall" to "Height", "Nick name" to "Nickname" and "Character" to "Name".',
+  },
+  "Strip {{char}} Field Prefix": {
+    label: `Drop "{{char}}'s" from field names`,
+    description: `"{{char}}'s likes:" becomes "Likes:".`,
+  },
+  "Strip 'Character' Field Prefix": {
+    label: `Drop "Character's" from field names`,
+    description: `"Character's likes:" becomes "Likes:".`,
+  },
+  "Capitalize Field Names": {
+    label: "Capitalize field names",
+    description: '"likes:" becomes "Likes:".',
+  },
+  "Use Sentence Case": {
+    label: "Capitalize sentences",
+    description:
+      "Capitalizes the first letter of each line, field value and sentence.",
+  },
+  "Remove Narration Instructions": {
+    label: "Remove narration notes",
+    description: 'Deletes bracketed notes that start with "narration".',
+  },
+  "Strip Leading Whitespace": {
+    label: "Remove indentation",
+    description: "Removes spaces and tabs at the start of each line.",
+  },
+  "Strip Trailing Whitespace": {
+    label: "Remove trailing spaces",
+    description: "Removes spaces and tabs at the end of each line.",
+  },
+  "Strip Trailing Semicolon": {
+    label: "Remove trailing semicolons",
+    description: "Removes a semicolon at the end of each line.",
+  },
+  "Remove Bold and Italics Around Dialogue": {
+    label: "Unformat quoted dialogue",
+    description:
+      'Removes bold or italics around a quote that ends a line: *"Hi"* becomes "Hi".',
+  },
+  "Replace Character Field Name With Name": {
+    label: 'Rename the "{{char}}:" field to "Name:"',
+    description: 'A line starting with "{{char}}:" starts with "Name:" instead.',
+  },
+  "Replace Smart Quotes": {
+    label: "Straighten quotes",
+    description: "Replaces curly quotes and guillemets with straight quotes.",
+  },
+  "Replace Hyphens": {
+    label: "Replace dashes with hyphens",
+    description:
+      "Replaces en dashes, em dashes, minus signs and similar with -.",
+  },
+  "Replace Bullet Points": {
+    label: "Replace bullets with hyphens",
+    description: 'A line starting with "•" starts with "- " instead.',
+  },
+  "Human Readable Field Name": {
+    label: "Replace underscores in field names",
+    description: '"body_type:" becomes "body type:".',
+  },
+  "Replace Name With {{char}}": {
+    label: "Replace the character's name with {{char}}",
+    description: "Replaces each whole-word mention of the card's name.",
+  },
+  "Strip Empty Lines": {
+    label: "Remove blank lines",
+    description: "Removes every empty line.",
+  },
+  "Remove Horizontal Rules": {
+    label: "Remove dividers",
+    description: 'Removes lines made only of dashes, like "---".',
+  },
+  "Remove Species: Human": {
+    label: 'Remove "Species: Human"',
+    description: 'Removes "Species: human" lines.',
+  },
+  "Strip Surrounding Whitespace": {
+    label: "Trim the whole text",
+    description: "Removes whitespace at the very start and end.",
+  },
+  "Inject Newlines Between Fields": {
+    label: "Put fields on their own lines",
+    description:
+      'Starts a new line before fields like "Personality" or "Likes" that follow a closing parenthesis.',
+  },
+  "Collapse Adjacent Newlines": {
+    label: "Collapse runs of blank lines",
+    description: "Replaces two or more blank lines in a row with one.",
+  },
+} satisfies Record<LineProcessorName, LineProcessorInfo>;
 
 export type LineProcessorsConfiguration = Record<LineProcessorName, boolean>;
 

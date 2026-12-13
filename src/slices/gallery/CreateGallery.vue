@@ -12,6 +12,7 @@ import TabGroup from "../../components/TabGroup.vue";
 import TabTitle from "../../components/TabTitle.vue";
 import { getMessageOrToString } from "../../lib/error";
 import type { GalleryItem } from "./types";
+import { removeWithUndo } from "../../lib/undoNotice";
 
 const gallery = ref(newEmptyGallery());
 
@@ -31,13 +32,37 @@ const itemId = (item: GalleryItem) => {
   return id;
 };
 
-/** Selected on load (the first item) and when added; closing leaves the selection alone. */
+/** Selected on load (the first item) and when added or restored; closing leaves the selection alone. */
 const itemToSelect = shallowRef<GalleryItem>();
 
 const addItem = () => {
   const item = newEmptyGalleryItem();
   gallery.value.items.push(item);
   itemToSelect.value = item;
+};
+
+const hasContent = (item: GalleryItem) =>
+  Object.values(item).some(
+    (value) =>
+      value !== undefined &&
+      value !== "" &&
+      !(Array.isArray(value) && value.length === 0),
+  );
+
+const removeItem = (item: GalleryItem) => {
+  const items = gallery.value.items;
+  if (!hasContent(item)) {
+    items.splice(items.indexOf(item), 1);
+    return;
+  }
+  removeWithUndo(
+    items,
+    item,
+    `Removed "${item.title || "(unnamed)"}"`,
+    (restored) => {
+      itemToSelect.value = toRaw(restored);
+    },
+  );
 };
 
 const initialHash = location.hash.slice(1);
@@ -149,7 +174,7 @@ watchEffect(() => {
               :label="item.title || '(unnamed)'"
               :selected="toRaw(item) === itemToSelect"
               closable
-              @close="gallery.items.splice(i, 1)"
+              @close="removeItem(item)"
             >
               <span v-if="item.title">{{ item.title }}</span>
               <span v-else class="faded">(unnamed)</span>
