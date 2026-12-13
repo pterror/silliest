@@ -4,16 +4,23 @@ import { useEventListener } from "@vueuse/core";
 import { extractUrls } from "../../lib/url";
 import ImageInfoTab from "./ImageInfoTab.vue";
 
-const files = ref<File[]>([]);
+/** `id` keys the tab, since dropped and pasted files can share a name. */
+const files = ref<{ id: number; file: File }[]>([]);
+let nextId = 0;
+const addFiles = (newFiles: ArrayLike<File>) => {
+  for (const file of Array.from(newFiles)) {
+    files.value.push({ id: nextId++, file });
+  }
+};
 
 const onFileInput = (event: Event) => {
   if (!(event.currentTarget instanceof HTMLInputElement)) return;
   if (!event.currentTarget.files) return;
-  files.value.push(...Array.from(event.currentTarget.files));
+  addFiles(event.currentTarget.files);
 };
 
 const processDataTransfer = (dataTransfer: DataTransfer) => {
-  files.value.push(...Array.from(dataTransfer.files));
+  addFiles(dataTransfer.files);
   const seenUrls = new Set<string>();
   for (const item of Array.from(dataTransfer.items)) {
     if (item.kind !== "string") continue;
@@ -21,13 +28,19 @@ const processDataTransfer = (dataTransfer: DataTransfer) => {
       for (const url of extractUrls(s)) {
         if (seenUrls.has(url)) continue;
         seenUrls.add(url);
-        fetch(url).then(async (response) => {
-          const blob = await response.blob();
-          const f = new File([blob], url.replace(/^.+[/]/, ""), {
-            type: blob.type,
+        fetch(url)
+          .then(async (response) => {
+            if (!response.ok) {
+              throw new Error(`HTTP ${response.status} ${response.statusText}`);
+            }
+            const blob = await response.blob();
+            addFiles([
+              new File([blob], url.replace(/^.+[/]/, ""), { type: blob.type }),
+            ]);
+          })
+          .catch((error: unknown) => {
+            console.error(`Could not fetch '${url}'`, error);
           });
-          files.value.push(f);
-        });
       }
     });
   }
@@ -47,7 +60,7 @@ useEventListener(window, "paste", onPaste);
 </script>
 
 <template>
-  <div class="SdWebuiInfo">
+  <div class="ImageInfo">
     <div class="inputs">
       <input type="file" multiple @input="onFileInput" />
       <div class="drop-target" @dragover.prevent @drop.prevent="onDrop">
@@ -55,13 +68,13 @@ useEventListener(window, "paste", onPaste);
       </div>
     </div>
     <div class="tab-container">
-      <template v-for="file in files" :key="file.name">
-        <ImageInfoTab
-          :file="file"
-          :default-checked="file === files.at(-1)"
-          @close="files.splice(files.indexOf(file), 1)"
-        />
-      </template>
+      <ImageInfoTab
+        v-for="(entry, i) in files"
+        :key="entry.id"
+        :file="entry.file"
+        :default-checked="i === files.length - 1"
+        @close="files.splice(i, 1)"
+      />
     </div>
     <div
       v-if="files.length === 0"
@@ -75,7 +88,7 @@ useEventListener(window, "paste", onPaste);
 </template>
 
 <style scoped>
-.SdWebuiInfo {
+.ImageInfo {
   display: flex;
   flex-flow: column;
   gap: 1em;

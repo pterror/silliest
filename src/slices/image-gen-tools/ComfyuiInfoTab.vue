@@ -1,29 +1,19 @@
 <script setup lang="ts">
-import { computed, ref, Teleport } from "vue";
+import { computed } from "vue";
 import {
   extractIpAdapterName,
   extractModelName,
   extractPromptContent,
-  type ComfyuiPromptNodeData,
-  type ComfyuiWorkflow,
-  type ComfyuiWorkflowLink,
-  type ComfyuiWorkflowNodeData,
+  type ComfyuiMetadata,
 } from "./comfyui";
 import ComfyuiPromptNode from "./ComfyuiPromptNode.vue";
 import ComfyuiWorkflowNode from "./ComfyuiWorkflowNode.vue";
 import { hashString } from "../../lib/hash";
+import InfoTabShell from "./InfoTabShell.vue";
 
 const props = defineProps<{
   fileName: string;
-  metadata: {
-    prompt: Record<string, ComfyuiPromptNodeData>;
-    workflow: ComfyuiWorkflow | undefined;
-    nodes: Record<string, ComfyuiWorkflowNodeData>;
-    links: Record<string, ComfyuiWorkflowLink>;
-    promptJson: string;
-    workflowJson: string | undefined;
-    value?: never;
-  };
+  metadata: ComfyuiMetadata;
   imageUrl: string | undefined;
   defaultChecked: boolean;
 }>();
@@ -55,8 +45,6 @@ const negativePrompt = computed(() =>
   extractPromptContent(props.metadata.nodes, props.metadata.links, "negative"),
 );
 
-const fullscreenPreviewVisible = ref(false);
-
 const copy = (text: string) => {
   navigator.clipboard.writeText(text);
 };
@@ -86,23 +74,12 @@ const typeColors = computed(() => {
 </script>
 
 <template>
-  <label class="SdWebuiInfoTabTitle tab-title">
-    <input
-      type="radio"
-      name="desloppify-tab"
-      class="invisible-radio"
-      :checked="defaultChecked"
-    />
-    {{ fileName }}
-    <button class="transition-bg" @click="emit('close')">&times;</button>
-  </label>
-  <div v-if="metadata" class="SdWebuiInfoTabContents tab-contents">
-    <img
-      v-if="imageUrl"
-      class="image transition-bg darken-on-hover"
-      :src="imageUrl"
-      @click="fullscreenPreviewVisible = true"
-    />
+  <InfoTabShell
+    :file-name="fileName"
+    :image-url="imageUrl"
+    :default-checked="defaultChecked"
+    @close="emit('close')"
+  >
     <h3>Metadata</h3>
     <div class="tab-container">
       <label class="tab-title">
@@ -216,36 +193,11 @@ const typeColors = computed(() => {
         <pre>{{ metadata.workflowJson }}</pre>
       </div>
     </div>
-  </div>
+  </InfoTabShell>
   <component is="style" v-html="typeColors"></component>
-  <Teleport v-if="fullscreenPreviewVisible && imageUrl" to="body">
-    <div
-      class="fullscreen-preview transition-bg"
-      @click="fullscreenPreviewVisible = false"
-    >
-      <img :src="imageUrl" @click.stop />
-    </div>
-  </Teleport>
 </template>
 
 <style scoped>
-.metadata {
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.image {
-  height: 256px;
-  margin: 0 auto;
-  cursor: pointer;
-  border-radius: 0.25em;
-}
-
-.fullscreen-preview:hover:not(:has(> *:hover)) {
-  cursor: pointer;
-  background: var(--bg-darken-darker);
-}
-
 pre {
   white-space: pre-wrap;
   word-break: break-word;

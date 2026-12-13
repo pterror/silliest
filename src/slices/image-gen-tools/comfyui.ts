@@ -111,6 +111,49 @@ export interface ComfyuiWorkflow {
   readonly seed_widgets: Record<string, number>;
 }
 
+export interface ComfyuiMetadata {
+  prompt: Record<string, ComfyuiPromptNodeData>;
+  workflow: ComfyuiWorkflow | undefined;
+  nodes: Record<string, ComfyuiWorkflowNodeData>;
+  links: Record<string, ComfyuiWorkflowLink>;
+  promptJson: string;
+  workflowJson: string | undefined;
+}
+
+/** ComfyUI writes Python's `NaN` into its JSON, which `JSON.parse` rejects. */
+const parseComfyuiJson = (json: string): unknown =>
+  JSON.parse(json.replace(/\bNaN\b/g, "null"));
+
+/** Recognizes ComfyUI's `prompt` and `workflow` text fields. */
+export function parseComfyuiFields(
+  fields: Record<string, string>,
+): ComfyuiMetadata | undefined {
+  if (fields.prompt === undefined && fields.workflow === undefined) {
+    return undefined;
+  }
+  const promptJson = fields.prompt ?? "{}";
+  const workflowJson = fields.workflow;
+  const workflow =
+    workflowJson === undefined
+      ? undefined
+      : (parseComfyuiJson(workflowJson) as ComfyuiWorkflow);
+  return {
+    prompt: parseComfyuiJson(promptJson) as Record<
+      string,
+      ComfyuiPromptNodeData
+    >,
+    workflow,
+    nodes: Object.fromEntries(
+      workflow?.nodes.map((node) => [node.id, node]) ?? [],
+    ),
+    links: Object.fromEntries(
+      workflow?.links.map((link) => [link[0], link]) ?? [],
+    ),
+    promptJson,
+    workflowJson,
+  };
+}
+
 export function inputNodeNameFromLink(
   [, nodeId]: ComfyuiWorkflowLink,
   nodes: Record<ComfyuiWorkflowNodeId, ComfyuiWorkflowNodeData>,

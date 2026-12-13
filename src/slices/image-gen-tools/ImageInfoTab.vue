@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { decode } from "fast-png";
-import exifr from "exifr";
 import { computedAsync } from "@vueuse/core";
-import { fileType } from "../../lib/filetype";
-import SdWebuiInfoTab from "./SdWebuiInfoTab.vue";
 import { onMounted, onUnmounted, ref } from "vue";
-import type { ComfyuiPromptNodeData, ComfyuiWorkflow } from "./comfyui";
 import ComfyuiInfoTab from "./ComfyuiInfoTab.vue";
+import InfoTabShell from "./InfoTabShell.vue";
+import { extractMetadata, type ImageMetadata } from "./metadata";
+import NovelaiInfoTab from "./NovelaiInfoTab.vue";
+import SdWebuiInfoTab from "./SdWebuiInfoTab.vue";
 
 const props = defineProps<{
   file: File;
@@ -27,86 +26,18 @@ onUnmounted(() => {
   URL.revokeObjectURL(imageUrl.value);
 });
 
-const metadata = computedAsync(() =>
-  props.file
-    .arrayBuffer()
-    .then(async (buffer) => {
-      const [, mimetype] = fileType(new Uint8Array(buffer)) ?? [];
-      switch (mimetype) {
-        case "image/png": {
-          const png = decode(buffer);
-          if (png.text.parameters) {
-            return { type: "sd-webui" as const, value: png.text.parameters };
-          }
-          if (png.text.prompt || png.text.workflow) {
-            const promptJson = png.text.prompt ?? "{}";
-            const workflowJson = png.text.workflow;
-            const prompt = JSON.parse(
-              promptJson.replace(/\bNaN\b/g, "null"),
-            ) as Record<string, ComfyuiPromptNodeData>;
-            const workflow = workflowJson
-              ? (JSON.parse(
-                  workflowJson.replace(/\bNaN\b/g, "null"),
-                ) as ComfyuiWorkflow)
-              : undefined;
-            const nodes = workflow
-              ? Object.fromEntries(
-                  workflow.nodes.map((node) => [node.id, node]),
-                )
-              : {};
-            const links = workflow
-              ? Object.fromEntries(
-                  workflow.links.map((link) => [link[0], link]),
-                )
-              : {};
-            return {
-              type: "comfyui" as const,
-              value: {
-                prompt,
-                workflow,
-                nodes,
-                links,
-                promptJson,
-                workflowJson,
-              },
-            };
-          }
-          console.error(
-            `PNG file '${props.file.name}' does not contain recognized metadata. Metadata:`,
-            png.text,
-          );
-          break;
-        }
-        case "image/jpeg": {
-          const exif = await exifr.parse(buffer, ["UserComment"]);
-          const userCommentRaw = exif.userComment;
-          return userCommentRaw
-            ? {
-                type: "sd-webui" as const,
-                value: new TextDecoder().decode(
-                  userCommentRaw.slice("UNICODE  ".length),
-                ),
-              }
-            : undefined;
-        }
-        default: {
-          throw new Error(`Unsupported file type: ${mimetype ?? "unknown"}`);
-        }
-      }
-    })
-    .catch((error) => {
-      console.error(
-        `Could not decode PNG file '${props.file.name}'`,
-        "Error:",
-        error,
-      );
+const metadata = computedAsync(
+  (): Promise<ImageMetadata> =>
+    extractMetadata(props.file).catch((error: unknown) => {
+      console.error(`Could not read metadata from '${props.file.name}'`, error);
+      return { type: "none", value: `Could not read metadata: ${error}` };
     }),
 );
 </script>
 
 <template>
   <SdWebuiInfoTab
-    v-if="metadata?.type == 'sd-webui'"
+    v-if="metadata?.type === 'sd-webui'"
     :file-name="file.name"
     :metadata="metadata.value"
     :default-checked="defaultChecked"
@@ -114,11 +45,35 @@ const metadata = computedAsync(() =>
     @close="emit('close')"
   />
   <ComfyuiInfoTab
-    v-else-if="metadata?.type == 'comfyui'"
+    v-else-if="metadata?.type === 'comfyui'"
     :file-name="file.name"
     :metadata="metadata.value"
     :default-checked="defaultChecked"
     :image-url="imageUrl"
     @close="emit('close')"
   />
+  <NovelaiInfoTab
+    v-else-if="metadata?.type === 'novelai'"
+    :file-name="file.name"
+    :metadata="metadata.value"
+    :default-checked="defaultChecked"
+    :image-url="imageUrl"
+    @close="emit('close')"
+  />
+  <InfoTabShell
+    v-else-if="metadata?.type === 'none'"
+    :file-name="file.name"
+    :default-checked="defaultChecked"
+    :image-url="imageUrl"
+    @close="emit('close')"
+  >
+    <p class="message">{{ metadata.value }}</p>
+  </InfoTabShell>
 </template>
+
+<style scoped>
+.message {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+</style>
