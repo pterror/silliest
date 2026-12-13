@@ -9,6 +9,7 @@ import {
 } from "./comfyui";
 import ComfyuiPromptNode from "./ComfyuiPromptNode.vue";
 import ComfyuiWorkflowNode from "./ComfyuiWorkflowNode.vue";
+import ComfyuiGraph from "./ComfyuiGraph.vue";
 import { hashString } from "../../lib/hash";
 import InfoTabShell from "./InfoTabShell.vue";
 import TabGroup from "../../components/TabGroup.vue";
@@ -115,6 +116,12 @@ const typeColors = computed(() => {
         <span v-if="negativePrompt">{{ negativePrompt }}</span>
         <span v-else>No negative prompt found.</span>
       </div>
+      <template v-if="metadata.workflow">
+        <TabTitle label="Graph" />
+        <div class="comfyui-info-graph tab-contents">
+          <ComfyuiGraph :workflow="metadata.workflow" />
+        </div>
+      </template>
       <TabTitle label="Prompt (nodes)" />
       <div class="comfyui-info-prompt-nodes tab-contents">
         <ComfyuiPromptNode
