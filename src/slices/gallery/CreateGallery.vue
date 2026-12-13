@@ -11,6 +11,7 @@ import GalleryItemEditor from "./GalleryItemEditor.vue";
 import TabGroup from "../../components/TabGroup.vue";
 import TabTitle from "../../components/TabTitle.vue";
 import { getMessageOrToString } from "../../lib/error";
+import { failureText } from "../../lib/action";
 import type { GalleryItem } from "./types";
 import { removeWithUndo } from "../../lib/undoNotice";
 
@@ -95,7 +96,22 @@ watch(
 
 const isUrlDirty = ref(false);
 
-const hash = computedAsync(() => serializeGalleryToBase64(gallery.value), "");
+/** Why the current gallery couldn't be written to the link, which then keeps the last version that could. */
+const serializeError = ref<string>();
+
+const hash = computedAsync(
+  async () => {
+    const serialized = await serializeGalleryToBase64(gallery.value);
+    serializeError.value = undefined;
+    return serialized;
+  },
+  "",
+  {
+    onError: (error) => {
+      serializeError.value = getMessageOrToString(error);
+    },
+  },
+);
 
 watchEffect(() => {
   // Make `hash` a dependency of this effect so it reruns when `gallery` changes.
@@ -107,14 +123,14 @@ const url = computed(() =>
   new URL(`/gallery#${hash.value}`, location.href).toString()
 );
 
-async function checkpoint() {
+function checkpoint() {
   if (isUrlDirty.value) {
     history.pushState(null, "", location.href);
     isUrlDirty.value = false;
   }
 }
 
-async function goToGalleryPage() {
+function goToGalleryPage() {
   location.href = url.value;
 }
 
@@ -147,6 +163,10 @@ watchEffect(() => {
       Couldn't read the gallery in this link: {{ loadError }}. The link is
       left unchanged until you start editing, which begins a new gallery.
     </p>
+    <p v-if="serializeError" class="error-message" role="alert">
+      {{ failureText(serializeError) }}. The link and "Go to Gallery" still
+      show the last version that could be saved.
+    </p>
     <div class="content">
       <div class="metadata-editor boxed">
         <label>
@@ -160,7 +180,6 @@ watchEffect(() => {
         <label>
           <span>Description</span>
           <textarea
-            type="text"
             name="description"
             v-model="<string | null>(gallery.description)"
           ></textarea>
@@ -238,10 +257,6 @@ watchEffect(() => {
 textarea {
   width: min(calc(100vw - 4em), 64ch);
   height: 6lh;
-}
-
-.custom-css-input {
-  height: 1lh;
 }
 
 @media screen and (max-width: 640px) {

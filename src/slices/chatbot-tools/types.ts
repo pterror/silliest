@@ -172,4 +172,6 @@ export const TavernCardV2 = z
   .readonly();
 
 export type TavernCard = z.infer<typeof TavernCard>;
-export const TavernCard = z.union([TavernCardV1, TavernCardV2]);
+// V2 first: a union takes the first option that parses, and V2 cards usually
+// repeat the V1 fields at the top level, so they also parse (stripped) as V1.
+export const TavernCard = z.union([TavernCardV2, TavernCardV1]);

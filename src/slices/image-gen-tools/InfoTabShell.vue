@@ -7,6 +7,8 @@ import { vEnlargeImages } from "../../lib/enlargeImages";
 defineProps<{
   fileName: string;
   imageUrl: string | undefined;
+  /** Why parts of the image's metadata were skipped. */
+  problems: readonly string[];
   defaultChecked: boolean;
 }>();
 const emit = defineEmits<{
@@ -31,6 +33,9 @@ const fullscreenPreviewVisible = ref(false);
       :src="imageUrl"
       :alt="fileName"
     />
+    <ul v-if="problems.length" class="problems error-message">
+      <li v-for="(problem, i) in problems" :key="i">{{ problem }}</li>
+    </ul>
     <slot />
   </div>
   <ImagePreview
@@ -46,5 +51,9 @@ const fullscreenPreviewVisible = ref(false);
   height: 256px;
   margin: 0 auto;
   border-radius: 0.25em;
+}
+
+.problems {
+  margin: 0;
 }
 </style>

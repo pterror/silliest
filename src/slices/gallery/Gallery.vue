@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computedAsync } from "@vueuse/core";
+import { computedAsync, useEventListener } from "@vueuse/core";
 import { parseGalleryFromBase64 } from "./format";
+import type { Gallery } from "./types";
+import { failureText } from "../../lib/action";
 import { computed, ref, watchEffect } from "vue";
 import GalleryItemPreview from "./GalleryItemPreview.vue";
 import GalleryItemFull from "./GalleryItemFull.vue";
@@ -8,17 +10,38 @@ import { markdownToHtml } from "../../lib/markdown";
 import { getMessageOrToString } from "../../lib/error";
 import { pageTitle, TOOLS } from "../../lib/site";
 
-const error = ref<string>();
+/** The gallery travels in the URL hash, which can change without a reload. */
+const encodedGallery = ref(location.hash.slice(1));
+useEventListener(window, "hashchange", () => {
+  encodedGallery.value = location.hash.slice(1);
+  openIndex.value = undefined;
+});
 
-const encodedGallery = location.hash.slice(1);
+type GalleryState =
+  | { readonly state: "empty" }
+  | { readonly state: "loaded"; readonly gallery: Gallery }
+  | { readonly state: "failed"; readonly reason: string };
 
-const gallery = computedAsync(() =>
-  encodedGallery === ""
-    ? Promise.resolve(null)
-    : parseGalleryFromBase64(encodedGallery).catch((galleryLoadError) => {
-        error.value = getMessageOrToString(galleryLoadError);
-        return null;
-      }),
+/** Undefined while the gallery is being read. */
+const galleryState = computedAsync<GalleryState | undefined>(
+  async (): Promise<GalleryState> => {
+    const encoded = encodedGallery.value;
+    if (encoded === "") return { state: "empty" };
+    try {
+      return {
+        state: "loaded",
+        gallery: await parseGalleryFromBase64(encoded),
+      };
+    } catch (error) {
+      return { state: "failed", reason: getMessageOrToString(error) };
+    }
+  },
+);
+
+const gallery = computed(() =>
+  galleryState.value?.state === "loaded"
+    ? galleryState.value.gallery
+    : undefined,
 );
 
 watchEffect(() => {
@@ -26,10 +49,10 @@ watchEffect(() => {
 });
 
 const showEditButton = computed(
-  () => new URLSearchParams(location.search).get("edit") === "true"
+  () => new URLSearchParams(location.search).get("edit") === "true",
 );
 
-const editUrl = `/gallery/create#${encodedGallery}`;
+const editUrl = computed(() => `/gallery/create#${encodedGallery.value}`);
 
 /** The item shown in the full view, if it is open. */
 const openIndex = ref<number>();
@@ -82,13 +105,18 @@ const openItem = computed(() =>
       @close="openIndex = undefined"
     />
   </div>
-  <div v-else-if="error" class="Gallery error">
+  <div v-else-if="galleryState?.state === 'failed'" class="Gallery error">
     <div>
-      <p>Error loading gallery:</p>
-      <p>{{ error }}</p>
+      <p class="error-message" role="alert">
+        {{ failureText(galleryState.reason) }}
+      </p>
+      <p>
+        This link doesn't hold a gallery that can be shown. Check that it was
+        copied in full.
+      </p>
     </div>
   </div>
-  <div v-else-if="encodedGallery === ''" class="Gallery empty">
+  <div v-else-if="galleryState?.state === 'empty'" class="Gallery empty">
     <div>
       <p>This page shows galleries shared as links.</p>
       <p>
@@ -99,7 +127,7 @@ const openItem = computed(() =>
     </div>
   </div>
   <div v-else class="Gallery loading">
-    <p>Loading gallery...</p>
+    <p>Loading…</p>
   </div>
 </template>
 

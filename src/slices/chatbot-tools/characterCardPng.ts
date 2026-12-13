@@ -1,4 +1,4 @@
-import { decode, type DecodedPng } from "fast-png";
+import { decode, encode, type DecodedPng } from "fast-png";
 import type { z } from "zod/v4";
 import { getMessageOrToString } from "../../lib/error";
 import { TavernCard } from "./types";
@@ -45,3 +45,16 @@ export const readTavernCardPng = async (
   }
   return { png, card: result.data };
 };
+
+/** PNG file bytes of `png` carrying `card` in its `chara` text chunk, in place of any card it had. */
+export const encodeTavernCardPng = (
+  png: DecodedPng,
+  card: TavernCard,
+): Uint8Array<ArrayBuffer> =>
+  encode({
+    ...png,
+    text: {
+      ...png.text,
+      chara: new TextEncoder().encode(JSON.stringify(card)).toBase64(),
+    },
+  }) as Uint8Array<ArrayBuffer>;

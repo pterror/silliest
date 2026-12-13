@@ -2,7 +2,7 @@ import exifr from "exifr";
 import { fileType } from "../../lib/filetype";
 import { parseComfyuiFields, type ComfyuiMetadata } from "./comfyui";
 import { parseNovelaiFields, type NovelaiMetadata } from "./novelai";
-import { readPngText, readWebpPngText } from "./pngText";
+import { readPngText, readWebpPngText, type PngText } from "./pngText";
 import { readStealthText } from "./stealth";
 
 export type ImageMetadata =
@@ -93,25 +93,38 @@ const readJpegMetadata = async (
   };
 };
 
+/** An image's metadata, and what of it couldn't be read. */
+export interface ImageMetadataReport {
+  readonly metadata: ImageMetadata;
+  /** Why parts of the image's metadata were skipped; shown with the metadata. */
+  readonly problems: readonly string[];
+}
+
 /**
  * Text fields take precedence over stealth bits. Only lossless formats are
  * checked for stealth bits; JPEG compression destroys them.
  */
 const readLosslessMetadata = async (
   file: File,
-  fields: Record<string, string>,
-): Promise<ImageMetadata> =>
-  classifyFields(fields) ??
-  (await readStealthMetadata(file)) ?? {
-    type: "none",
-    value:
-      Object.keys(fields).length === 0
-        ? "No metadata found."
-        : `Text chunks are not in a recognized format:\n${JSON.stringify(fields, null, 2)}`,
-  };
+  { fields, problems }: PngText,
+): Promise<ImageMetadataReport> => ({
+  metadata: classifyFields(fields) ??
+    (await readStealthMetadata(file)) ?? {
+      type: "none",
+      value:
+        Object.keys(fields).length === 0
+          ? problems.length === 0
+            ? "No metadata found."
+            : "No readable metadata found."
+          : `Text chunks are not in a recognized format:\n${JSON.stringify(fields, null, 2)}`,
+    },
+  problems,
+});
 
 /** Throws for files it can't read, including unsupported file types. */
-export const extractMetadata = async (file: File): Promise<ImageMetadata> => {
+export const extractMetadata = async (
+  file: File,
+): Promise<ImageMetadataReport> => {
   const buffer = await file.arrayBuffer();
   const bytes = new Uint8Array(buffer);
   const [, mimetype] = fileType(bytes) ?? [];
@@ -123,12 +136,13 @@ export const extractMetadata = async (file: File): Promise<ImageMetadata> => {
       return readLosslessMetadata(file, readWebpPngText(bytes));
     }
     case "image/jpeg": {
-      return (
-        (await readJpegMetadata(buffer)) ?? {
+      return {
+        metadata: (await readJpegMetadata(buffer)) ?? {
           type: "none",
           value: "No metadata found.",
-        }
-      );
+        },
+        problems: [],
+      };
     }
     default: {
       throw new Error(

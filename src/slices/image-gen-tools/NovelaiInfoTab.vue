@@ -10,6 +10,7 @@ const props = defineProps<{
   fileName: string;
   metadata: NovelaiMetadata;
   imageUrl: string | undefined;
+  problems: readonly string[];
   defaultChecked: boolean;
 }>();
 const emit = defineEmits<{
@@ -93,6 +94,7 @@ const rawJson = computed(() =>
   <InfoTabShell
     :file-name="fileName"
     :image-url="imageUrl"
+    :problems="problems"
     :default-checked="defaultChecked"
     @close="emit('close')"
   >

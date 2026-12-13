@@ -28,7 +28,7 @@ const tool = TOOLS.fileUploader;
       <button id="uploadButton">Upload All!</button>
     </div>
     <label>
-      Choose files to upload
+      Add files to upload
       <input id="filesInput" type="file" multiple />
     </label>
     <div id="statusDisplay"></div>
@@ -55,7 +55,7 @@ const tool = TOOLS.fileUploader;
       <div id="progressBarSuccesses"></div>
       <div id="progressBarFailures"></div>
     </div>
-    <div id="filesDisplay" class="show-newlines">No files yet!</div>
+    <div id="filesDisplay">No URLs yet!</div>
     <div id="dropTarget" class="drop-area">
       Drop files here, or paste files
     </div>
@@ -138,7 +138,14 @@ const tool = TOOLS.fileUploader;
             const size = document.createElement("span");
             size.className = "faded";
             size.textContent = ` (${formatSize(file.size)})`;
-            item.append(file.name, size);
+            const removeButton = document.createElement("button");
+            removeButton.type = "button";
+            removeButton.className = "transition-bg";
+            removeButton.setAttribute("aria-label", `Remove ${file.name}`);
+            removeButton.title = "Remove";
+            removeButton.textContent = "×";
+            removeButton.addEventListener("click", () => removeFile(file));
+            item.append(file.name, size, removeButton);
             return item;
           }),
         );
@@ -150,11 +157,66 @@ const tool = TOOLS.fileUploader;
           showInfo("Choose, drop or paste files to upload.");
         }
       }
-      function setFiles(newFiles: File[]) {
-        files.splice(0, files.length, ...newFiles);
-        updateSelectedFiles();
+
+      async function sameContents(a: Blob, b: Blob) {
+        if (a.size !== b.size) return false;
+        const bytesA = new Uint8Array(await a.arrayBuffer());
+        const bytesB = new Uint8Array(await b.arrayBuffer());
+        return bytesA.every((byte, i) => byte === bytesB[i]);
       }
-      setFiles([]);
+      /** Whether `among` has an exact duplicate of `file`: same name, type and contents. */
+      async function hasDuplicate(among: readonly File[], file: File) {
+        for (const other of among) {
+          if (
+            other.name === file.name &&
+            other.type === file.type &&
+            (await sameContents(other, file))
+          ) {
+            return true;
+          }
+        }
+        return false;
+      }
+      /** Serializes queue additions, so each sees the ones before it when checking for duplicates. */
+      let queueing: Promise<void> = Promise.resolve();
+      /** Queues `newFiles` (at `index`, or the end), skipping files already queued. */
+      function queueFiles(newFiles: readonly File[], index?: number) {
+        queueing = queueing.then(async () => {
+          const added: File[] = [];
+          let skipped = 0;
+          for (const file of newFiles) {
+            if (await hasDuplicate([...files, ...added], file)) skipped += 1;
+            else added.push(file);
+          }
+          files.splice(
+            Math.min(index ?? files.length, files.length),
+            0,
+            ...added,
+          );
+          updateSelectedFiles();
+          if (skipped) {
+            showInfo(
+              `Skipped ${skipped} ${skipped === 1 ? "file" : "files"} already queued. ${files.length} ${files.length === 1 ? "file" : "files"} selected.`,
+            );
+          }
+        });
+      }
+      function unqueueFile(file: File) {
+        const index = files.indexOf(file);
+        if (index === -1) return -1;
+        files.splice(index, 1);
+        updateSelectedFiles();
+        return index;
+      }
+      function removeFile(file: File) {
+        const index = unqueueFile(file);
+        if (index === -1) return;
+        showUndoNotice({
+          message: `Removed "${file.name}"`,
+          undo: () => queueFiles([file], index),
+        });
+      }
+      updateSelectedFiles();
       const includeFileNamesCheckbox = document.getElementById(
         "includeFileNamesCheckbox",
       ) as HTMLInputElement;
@@ -247,12 +309,11 @@ const tool = TOOLS.fileUploader;
       const filesInput = document.getElementById(
         "filesInput",
       ) as HTMLInputElement;
-      function onFileInput() {
-        if (filesInput.files?.length) {
-          setFiles(Array.from(filesInput.files));
-        }
-      }
-      filesInput.addEventListener("input", onFileInput);
+      filesInput.addEventListener("change", () => {
+        queueFiles(Array.from(filesInput.files ?? []));
+        // The queue lists the picked files; clearing also lets the same file be picked again.
+        filesInput.value = "";
+      });
 
       const KEY_STORAGE_KEY = "files-key";
       function getKey() {
@@ -427,7 +488,6 @@ const tool = TOOLS.fileUploader;
         uploadButton.disabled = true;
         progressBar.hidden = false;
         updateProgress({ successes, failures, total });
-        const failedFiles: File[] = [];
         setUploadFailures([]);
         await Promise.allSettled(
           files.map((file) =>
@@ -436,10 +496,10 @@ const tool = TOOLS.fileUploader;
                 (result) => {
                   successes += 1;
                   pushUploadedFile({ name: file.name, url: result.url });
+                  unqueueFile(file);
                 },
                 (error: unknown) => {
                   failures += 1;
-                  failedFiles.push(file);
                   addUploadFailure(file.name, getMessageOrToString(error));
                 },
               )
@@ -452,15 +512,15 @@ const tool = TOOLS.fileUploader;
           ),
         );
         uploadButton.disabled = false;
-        setFiles(failedFiles);
         if (failures === 0) {
-          showSuccess(`${successes} files uploaded`);
+          showSuccess(
+            `${successes} ${successes === 1 ? "file" : "files"} uploaded`,
+          );
         } else {
           showFailure(
             `${failures} of ${total} uploads failed. Press 'Upload All!' again to retry them.`,
           );
         }
-        return { successes, failures, total, failedFiles };
       }
 
       const dropTarget = document.getElementById(
@@ -470,21 +530,17 @@ const tool = TOOLS.fileUploader;
         "dropOverlay",
       ) as HTMLDivElement;
       listenForPageIntake({
-        onFiles: (newFiles) => setFiles([...newFiles]),
+        onFiles: queueFiles,
         onDraggingChange: (dragging) => {
           dropTarget.classList.toggle("dragging", dragging);
           dropOverlay.classList.toggle("hidden", !dragging);
         },
       });
 
-      async function uploadSelectedFiles() {
-        return await uploadFiles(files);
-      }
-
       const uploadButton = document.getElementById(
         "uploadButton",
       ) as HTMLButtonElement;
-      uploadButton.addEventListener("click", uploadSelectedFiles);
+      uploadButton.addEventListener("click", () => void uploadFiles([...files]));
     </script>
   </div>
 </PageLayout>
@@ -510,6 +566,10 @@ const tool = TOOLS.fileUploader;
   .selected-files {
     margin: 0;
     padding-left: 1.5em;
+  }
+
+  .selected-files :global(button) {
+    margin-left: 0.5em;
   }
 
   #progressBar {

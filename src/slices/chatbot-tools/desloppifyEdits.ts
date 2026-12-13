@@ -2,7 +2,7 @@ import {
   DEFAULT_LINE_PROCESSORS,
   type LineProcessorsConfiguration,
 } from "./desloppify";
-import type { TavernCard } from "./types";
+import type { CharacterBookEntry, TavernCard } from "./types";
 
 /** What the user has chosen for one card; it outlives the card's tab so closing can be undone. */
 export interface DesloppifyEdits {
@@ -32,3 +32,42 @@ export const initialEdits = (card: TavernCard): DesloppifyEdits => ({
  */
 export const workSnapshot = (edits: DesloppifyEdits) =>
   JSON.stringify([edits.name, edits.tags, edits.editedDescription ?? null]);
+
+/**
+ * Lorebook entries name themselves in `name` (chub.ai) or `comment`
+ * (SillyTavern); an entry with only one gets the other too.
+ */
+const withNameAndComment = (entry: CharacterBookEntry): CharacterBookEntry => {
+  if (entry.name === undefined && entry.comment !== undefined) {
+    return { ...entry, name: entry.comment };
+  }
+  if (entry.comment === undefined && entry.name !== undefined) {
+    return { ...entry, comment: entry.name };
+  }
+  return entry;
+};
+
+/** `card` with the user's choices in `edits` and `description` as its description. */
+export const editedCard = (
+  card: TavernCard,
+  edits: DesloppifyEdits,
+  description: string,
+): TavernCard => {
+  if (!("data" in card)) return { ...card, name: edits.name, description };
+  const book = card.data.character_book;
+  return {
+    ...card,
+    data: {
+      ...card.data,
+      name: edits.name,
+      description,
+      tags: [...edits.tags],
+      ...(book && {
+        character_book: {
+          ...book,
+          entries: book.entries.map(withNameAndComment),
+        },
+      }),
+    },
+  };
+};

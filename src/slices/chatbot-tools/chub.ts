@@ -1335,20 +1335,13 @@ export interface ChubPostRatingResponse {
   readonly success: boolean;
 }
 
-export interface ChubPostRatingError {
-  /** Human-readable error message. */
-  readonly error: string;
-  /** HTTP error. */
-  readonly errorCode: number;
-  readonly code: null | unknown;
-}
-
+/** Throws an `HttpError` (see `assertOk`), with Chub's error message, for a non-OK response. */
 export async function chubPostRating(
   projectId: ChubCardId,
   rating: number,
   comment: string,
   parentId: number | null = null,
-): Promise<ChubPostRatingResponse | ChubPostRatingError> {
+): Promise<ChubPostRatingResponse> {
   const response = await chubFetch(`${API_URL}/project/${projectId}/rate`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

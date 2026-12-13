@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from "vue";
 import type { GalleryItem } from "./types";
+import { previewMedia } from "./format";
 import { markdownToHtml } from "../../lib/markdown";
 
 const props = defineProps<{
@@ -12,14 +13,12 @@ const emit = defineEmits<{ open: [] }>();
 
 const titleId = useId();
 
-const thumbnailUrl = computed(
-  () => props.item.thumbnailUrl || props.item.url,
-);
+const media = computed(() => previewMedia(props.item));
 </script>
 
 <template>
   <div class="GalleryItemPreview">
-    <!-- Covers the whole preview, under its media controls and links. -->
+    <!-- Covers the whole preview, under its interactive content, which stacks above it. -->
     <button
       type="button"
       class="gallery-item-preview-open"
@@ -32,26 +31,26 @@ const thumbnailUrl = computed(
       @click="emit('open')"
     >
       <img
-        v-if="
-          thumbnailUrl ||
-          (item.url && (item.type === 'image' || item.type == null))
-        "
-        :src="thumbnailUrl || ''"
+        v-if="media.still"
+        :src="media.still"
         class="media"
         :alt="item.alt ?? ''"
       />
     </button>
     <video
-      v-if="!thumbnailUrl && item.url && item.type === 'video'"
-      :src="item.url"
+      v-if="media.player?.type === 'video'"
+      :src="media.player.src"
+      :poster="media.player.poster"
       class="media"
       controls
+      preload="metadata"
     ></video>
     <audio
-      v-else-if="!thumbnailUrl && item.url && item.type === 'audio'"
-      :src="item.url"
-      class="media"
+      v-else-if="media.player?.type === 'audio'"
+      :src="media.player.src"
+      class="audio"
       controls
+      preload="metadata"
     ></audio>
     <div class="gallery-item-preview-info">
       <span
@@ -71,7 +70,7 @@ const thumbnailUrl = computed(
           :src="item.authorImage"
           :alt="item.authorName ? '' : 'Author'"
         />
-        <span v-if="item.authorName" class="gallery-item-preview-author-name">
+        <span v-if="item.authorName">
           {{ item.authorName }}
         </span>
       </a>
@@ -110,7 +109,18 @@ const thumbnailUrl = computed(
   transform: translate(-50%, -50%);
 }
 
-/* Clicks on the info open the item, except on its links. */
+.audio {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 90%;
+  transform: translate(-50%, -50%);
+}
+
+/*
+ * Clicks on the info open the item, except on its interactive content (HTML's
+ * interactive content category), which only does its own thing.
+ */
 .gallery-item-preview-info {
   position: absolute;
   display: flex;
@@ -124,7 +134,23 @@ const thumbnailUrl = computed(
   pointer-events: none;
 }
 
-.gallery-item-preview-info :deep(a[href]) {
+.gallery-item-preview-info
+  :deep(
+    :is(
+      a[href],
+      audio[controls],
+      video[controls],
+      button,
+      details,
+      embed,
+      iframe,
+      img[usemap],
+      input:not([type="hidden"]),
+      label,
+      select,
+      textarea
+    )
+  ) {
   pointer-events: auto;
 }
 

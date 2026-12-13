@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { markdownToHtml } from "../../lib/markdown";
 import type { GalleryItem } from "./types";
+import { mediaType } from "./format";
 import ModalDialog from "../../components/ModalDialog.vue";
 
 const props = defineProps<{
@@ -48,19 +49,20 @@ const onKeydown = (event: KeyboardEvent) => {
     @keydown="onKeydown"
   >
     <img
-      v-if="item.url && (item.type === 'image' || item.type == null)"
+      v-if="item.url && mediaType(item) === 'image'"
       :src="item.url"
       class="media"
       :alt="item.alt ?? ''"
     />
     <video
-      v-else-if="item.url && item.type === 'video'"
+      v-else-if="item.url && mediaType(item) === 'video'"
       :src="item.url"
+      :poster="item.thumbnailUrl || undefined"
       class="media"
       controls
     ></video>
     <audio
-      v-else-if="item.url && item.type === 'audio'"
+      v-else-if="item.url && mediaType(item) === 'audio'"
       :src="item.url"
       class="media"
       controls

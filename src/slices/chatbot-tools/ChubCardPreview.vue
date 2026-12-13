@@ -368,16 +368,6 @@ a:is(:hover, :focus-visible) > .chub-card-preview-image {
   color: var(--fg-secondary);
 }
 
-.chub-card-preview-open-in-workshop img {
-  height: 1lh;
-  width: 1lh;
-  margin-right: 0.5em;
-}
-
-.chub-card-preview-open-in-workshop span {
-  vertical-align: top;
-}
-
 :deep(img) {
   max-width: 100%;
 }

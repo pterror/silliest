@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from "vue";
-import { newEmptyGalleryItem } from "./format";
+import { newEmptyGalleryItem, previewMedia } from "./format";
 import type { GalleryItem } from "./types";
 
 const props = defineProps<{ modelValue: GalleryItem }>();
@@ -8,7 +8,7 @@ const emit = defineEmits<{ "update:modelValue": [value: GalleryItem] }>();
 
 const item = ref(newEmptyGalleryItem());
 
-const thumbnailUrl = computed(() => item.value.thumbnailUrl || item.value.url);
+const media = computed(() => previewMedia(item.value));
 
 watchEffect(() => {
   item.value = props.modelValue;
@@ -31,33 +31,40 @@ watchEffect(() => {
         <input type="text" name="subtitle" v-model="item.subtitle" />
       </label>
       <label>
+        <span>Type</span>
+        <select name="type" v-model="item.type">
+          <option :value="undefined">Image</option>
+          <option value="video">Video</option>
+          <option value="audio">Audio</option>
+        </select>
+      </label>
+      <label>
         <span>URL</span>
-        <input type="text" name="url" v-model="item.url" />
+        <input type="url" name="url" v-model="item.url" />
       </label>
       <label>
         <span>Thumbnail URL</span>
-        <input type="text" name="url" v-model="item.thumbnailUrl" />
+        <input type="url" name="thumbnail-url" v-model="item.thumbnailUrl" />
       </label>
       <label>
         <span>Image description (alt text)</span>
         <input type="text" name="alt" v-model="item.alt" />
       </label>
       <label>
-        <span>Author Name</span>
-        <input type="text" name="url" v-model="item.authorName" />
+        <span>Author name</span>
+        <input type="text" name="author-name" v-model="item.authorName" />
       </label>
       <label>
-        <span>Author Image</span>
-        <input type="text" name="url" v-model="item.authorImage" />
+        <span>Author image URL</span>
+        <input type="url" name="author-image" v-model="item.authorImage" />
       </label>
       <label>
         <span>Author URL</span>
-        <input type="text" name="url" v-model="item.authorUrl" />
+        <input type="url" name="author-url" v-model="item.authorUrl" />
       </label>
       <label>
         <span>Description</span>
         <textarea
-          type="text"
           name="description"
           v-model="<string | null>(item.description)"
         ></textarea>
@@ -70,25 +77,25 @@ watchEffect(() => {
       alt="Author image preview"
     />
     <img
-      v-if="
-        thumbnailUrl ||
-        (item.url && (item.type === 'image' || item.type == null))
-      "
-      :src="thumbnailUrl || ''"
+      v-if="media.still"
+      :src="media.still"
       class="media"
       :alt="item.alt || 'Image preview'"
     />
     <video
-      v-else-if="item.url && item.type === 'video'"
-      :src="item.url"
+      v-if="media.player?.type === 'video'"
+      :src="media.player.src"
+      :poster="media.player.poster"
       class="media"
       controls
+      preload="metadata"
     ></video>
     <audio
-      v-else-if="item.url && item.type === 'audio'"
-      :src="item.url"
+      v-else-if="media.player?.type === 'audio'"
+      :src="media.player.src"
       class="media"
       controls
+      preload="metadata"
     ></audio>
   </div>
 </template>
@@ -114,13 +121,14 @@ watchEffect(() => {
   place-self: center;
 }
 
+.media {
+  place-self: center;
+  max-width: 100%;
+}
+
 textarea {
   width: min(calc(100vw - 4em), 64ch);
   height: 6lh;
-}
-
-.custom-css-input {
-  height: 1lh;
 }
 
 @media screen and (max-width: 640px) {

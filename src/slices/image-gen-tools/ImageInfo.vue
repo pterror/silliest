@@ -4,19 +4,21 @@ import ImageInfoTab from "./ImageInfoTab.vue";
 import TabGroup from "../../components/TabGroup.vue";
 import FileIntake from "../../components/FileIntake.vue";
 import { useFileIntake } from "../../components/fileIntake";
-import { extractMetadata, type ImageMetadata } from "./metadata";
+import { extractMetadata, type ImageMetadataReport } from "./metadata";
 
 /** `id` keys the tab, since dropped and pasted files can share a name. */
-const files = ref<{ id: number; file: File; metadata: ImageMetadata }[]>([]);
+const files = ref<{ id: number; file: File; report: ImageMetadataReport }[]>(
+  [],
+);
 let nextId = 0;
 /** The newest file's tab is selected; closing tabs leaves the selection alone. */
 const lastAddedId = ref<number>();
 
 const intake = useFileIntake({
   addFile: async (file) => {
-    const metadata = await extractMetadata(file);
+    const report = await extractMetadata(file);
     lastAddedId.value = nextId;
-    files.value.push({ id: nextId++, file, metadata });
+    files.value.push({ id: nextId++, file, report });
   },
 });
 </script>
@@ -28,7 +30,8 @@ const intake = useFileIntake({
         v-for="(entry, i) in files"
         :key="entry.id"
         :file="entry.file"
-        :metadata="entry.metadata"
+        :metadata="entry.report.metadata"
+        :problems="entry.report.problems"
         :default-checked="entry.id === lastAddedId"
         @close="files.splice(i, 1)"
       />

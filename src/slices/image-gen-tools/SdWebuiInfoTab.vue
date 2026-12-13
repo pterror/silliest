@@ -6,6 +6,7 @@ defineProps<{
   fileName: string;
   metadata: string;
   imageUrl: string | undefined;
+  problems: readonly string[];
   defaultChecked: boolean;
 }>();
 const emit = defineEmits<{
@@ -17,6 +18,7 @@ const emit = defineEmits<{
   <InfoTabShell
     :file-name="fileName"
     :image-url="imageUrl"
+    :problems="problems"
     :default-checked="defaultChecked"
     @close="emit('close')"
   >

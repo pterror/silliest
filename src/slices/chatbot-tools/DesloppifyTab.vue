@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { encode, type DecodedPng } from "fast-png";
+import type { DecodedPng } from "fast-png";
 import { diffWordsWithSpace } from "diff";
 import type { TavernCard } from "./types";
 import {
@@ -19,8 +19,11 @@ import {
 import {
   cardDescription,
   cardName,
+  editedCard,
   type DesloppifyEdits,
 } from "./desloppifyEdits";
+import { encodeTavernCardPng } from "./characterCardPng";
+import { downloadBlob } from "../../lib/download";
 import { unsafeEntries } from "../../lib/object";
 import { showUndoNotice } from "../../lib/undoNotice";
 import TabTitle from "../../components/TabTitle.vue";
@@ -146,52 +149,20 @@ const openInNewTab = (url: string) => {
 };
 
 const download = () => {
-  const newPngValue = structuredClone(toRaw(props.png));
-  const newMetadata = structuredClone(toRaw(props.card));
-  const description = outputDescription.value;
-  const { name, tags } = props.edits;
-  if ("data" in newMetadata) {
-    newMetadata.data.tags = [...tags];
-    newMetadata.data.name = name;
-  } else {
-    newMetadata.name = name;
-  }
-  if (description !== undefined) {
-    if ("data" in newMetadata) {
-      newMetadata.data.description = description;
-    } else {
-      newMetadata.description = description;
-    }
-  }
-  if ("data" in newMetadata) {
-    const characterBook = newMetadata.data.character_book;
-    if (characterBook) {
-      for (const entry of characterBook.entries) {
-        // SillyTavern <-> chub.ai interoperability
-        if ("comment" in entry && !("name" in entry)) {
-          entry.name = entry.comment;
-        } else if ("name" in entry && !("comment" in entry)) {
-          entry.comment = entry.name;
-        }
-      }
-    }
-  }
-  newPngValue.text["chara"] = btoa(
-    String.fromCharCode(
-      ...new TextEncoder().encode(JSON.stringify(newMetadata)),
+  const card = editedCard(
+    toRaw(props.card),
+    toRaw(props.edits),
+    outputDescription.value,
+  );
+  downloadBlob(
+    new Blob([encodeTavernCardPng(toRaw(props.png), card)], {
+      type: "image/png",
+    }),
+    props.file.name.replace(
+      /_?(?:desloppified)?(_?spec_v2)?(?: ?[(][\d\s]*[)])?[.]png/,
+      "_desloppified$&",
     ),
   );
-  const newBuffer = encode(newPngValue) as Uint8Array<ArrayBuffer>;
-  const url = URL.createObjectURL(new Blob([newBuffer]));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = props.file.name.replace(
-    /_?(?:desloppified)?(_?spec_v2)?(?: ?[(][\d\s]*[)])?[.]png/,
-    "_desloppified$&",
-  );
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
   emit("downloaded");
 };
 </script>
