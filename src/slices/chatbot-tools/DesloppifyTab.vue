@@ -34,7 +34,8 @@ const title = computed(() =>
   ),
 );
 
-const newDescriptionEl = ref<HTMLDivElement | undefined>(undefined);
+/** The user's edits to the processed description; unset means follow the processors. */
+const editedDescription = ref<string | undefined>(undefined);
 const newTag = ref("");
 const processorListVisible = ref(false);
 const fullscreenPreviewVisible = ref(false);
@@ -154,6 +155,16 @@ const newDescription = computed(() => {
   });
 });
 
+const outputDescription = computed(
+  () => editedDescription.value ?? newDescription.value,
+);
+
+const editsOutdated = computed(
+  () =>
+    editedDescription.value !== undefined &&
+    editedDescription.value !== newDescription.value,
+);
+
 const openInNewTab = (url: string) => {
   window.open(url, "_blank");
 };
@@ -162,24 +173,19 @@ const download = () => {
   if (!png.value || !metadata.value) return;
   const newPngValue = structuredClone(toRaw(png.value));
   const newMetadata = structuredClone(toRaw(metadata.value));
-  const newDescription = newDescriptionEl.value?.innerText;
+  const description = outputDescription.value;
   if ("data" in newMetadata) {
     newMetadata.data.tags = tags.value;
     newMetadata.data.name = name.value;
   } else {
     newMetadata.name = name.value;
   }
-  if (newDescription !== undefined) {
+  if (description !== undefined) {
     if ("data" in newMetadata) {
-      newMetadata.data.description = newDescription;
+      newMetadata.data.description = description;
     } else {
-      newMetadata.description = newDescription;
+      newMetadata.description = description;
     }
-    newPngValue.text["chara"] = btoa(
-      String.fromCharCode(
-        ...new TextEncoder().encode(JSON.stringify(newMetadata)),
-      ),
-    );
   }
   if ("data" in newMetadata) {
     const characterBook = newMetadata.data.character_book;
@@ -194,6 +200,11 @@ const download = () => {
       }
     }
   }
+  newPngValue.text["chara"] = btoa(
+    String.fromCharCode(
+      ...new TextEncoder().encode(JSON.stringify(newMetadata)),
+    ),
+  );
   const newBuffer = encode(newPngValue) as Uint8Array<ArrayBuffer>;
   const url = URL.createObjectURL(new Blob([newBuffer]));
   const link = document.createElement("a");
@@ -278,20 +289,34 @@ const download = () => {
     </div>
     <div class="diff-view">
       <span>Current</span>
-      <span>Processed (edits will be saved on download)</span>
+      <span class="processed-heading">
+        Processed (edits are saved on download)
+        <button
+          v-if="editedDescription !== undefined"
+          :title="
+            editsOutdated
+              ? 'Your edits replace the processed text. Discard them to see the current processor output.'
+              : 'Discard your edits'
+          "
+          @click="editedDescription = undefined"
+        >
+          Discard edits
+        </button>
+      </span>
       <div class="text-view-container">
         <div class="diff-view-before boxed show-newlines">
           {{ currentDescription }}
         </div>
       </div>
       <div class="text-view-container">
-        <div
-          ref="newDescriptionEl"
-          class="diff-view-after boxed show-newlines"
-          contenteditable="true"
-        >
-          {{ newDescription }}
-        </div>
+        <textarea
+          class="diff-view-after boxed"
+          aria-label="Processed description"
+          :value="outputDescription"
+          @input="
+            editedDescription = ($event.target as HTMLTextAreaElement).value
+          "
+        />
       </div>
     </div>
   </div>
@@ -322,6 +347,20 @@ const download = () => {
   display: flex;
   flex-flow: column;
   gap: 0.5em;
+}
+
+.diff-view-after {
+  flex: 1 0 auto;
+  min-height: 20em;
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+}
+
+.processed-heading {
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
 }
 
 .processors {

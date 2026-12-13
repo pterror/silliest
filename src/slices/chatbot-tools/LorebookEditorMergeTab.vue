@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import {
   mergeSillyTavernLorebooks,
   toCharacterBook,
@@ -9,23 +9,31 @@ import {
 import { mergeCharacterBooks } from "./characterCard";
 import { downloadBlob } from "../../lib/download";
 
-defineProps<{
+const props = defineProps<{
   allLorebooks: readonly {
+    readonly id: number;
     readonly name: string;
     readonly lorebook: AnyLorebook;
   }[];
   defaultChecked: boolean;
 }>();
-const emit = defineEmits<{
-  close: [];
-}>();
 
-const lorebooksToMerge = ref(new Set<AnyLorebook>());
+const selectedIds = ref(new Set<number>());
+
+/** Selection follows the open lorebooks, so closed ones drop out. */
+const selected = computed(() =>
+  props.allLorebooks
+    .filter((entry) => selectedIds.value.has(entry.id))
+    .map((entry) => entry.lorebook),
+);
+
+const setSelected = (id: number, isSelected: boolean) => {
+  if (isSelected) selectedIds.value.add(id);
+  else selectedIds.value.delete(id);
+};
 
 const exportMergedAsCcv2 = () => {
-  const merged = mergeCharacterBooks(
-    Array.from(lorebooksToMerge.value, toCharacterBook),
-  );
+  const merged = mergeCharacterBooks(selected.value.map(toCharacterBook));
   downloadBlob(
     new Blob([JSON.stringify(merged)], { type: "application/json" }),
     "merged_lorebook_ccv2.json",
@@ -34,7 +42,7 @@ const exportMergedAsCcv2 = () => {
 
 const exportMergedAsSillyTavern = () => {
   const merged = mergeSillyTavernLorebooks(
-    Array.from(lorebooksToMerge.value, toSillyTavernLorebook),
+    selected.value.map(toSillyTavernLorebook),
   );
   downloadBlob(
     new Blob([JSON.stringify(merged)], { type: "application/json" }),
@@ -52,30 +60,33 @@ const exportMergedAsSillyTavern = () => {
       :checked="defaultChecked"
     />
     Merge Lorebooks
-    <button class="transition-bg" @click="emit('close')">&times;</button>
   </label>
   <div class="LorebookEditorMergeTabContents tab-contents">
-    <div class="lorebook-editor-merge-tab-instructions">
-      Select the lorebook files you want to merge:
-    </div>
-    <div class="lorebook-editor-merge-tab-buttons">
-      <button @click="exportMergedAsCcv2">Export (Character Card v2)</button>
-      <button @click="exportMergedAsSillyTavern">Export (SillyTavern)</button>
-    </div>
-    <div class="lorebook-editor-merge-tab-checkboxes">
-      <label v-for="file in allLorebooks" :key="file.name">
+    <fieldset class="lorebook-editor-merge-tab-checkboxes">
+      <legend>Select the lorebooks to merge:</legend>
+      <label v-for="entry in allLorebooks" :key="entry.id">
         <input
           type="checkbox"
-          :model-value="lorebooksToMerge.has(file.lorebook)"
-          @update:model-value="
-            $event
-              ? lorebooksToMerge.add(file.lorebook)
-              : lorebooksToMerge.delete(file.lorebook)
+          :checked="selectedIds.has(entry.id)"
+          @change="
+            setSelected(entry.id, ($event.target as HTMLInputElement).checked)
           "
         />
-        {{ file.name }}
+        {{ entry.name }}
       </label>
+    </fieldset>
+    <div class="lorebook-editor-merge-tab-buttons">
+      <button :disabled="selected.length < 2" @click="exportMergedAsCcv2">
+        Export (Character Card v2)
+      </button>
+      <button
+        :disabled="selected.length < 2"
+        @click="exportMergedAsSillyTavern"
+      >
+        Export (SillyTavern)
+      </button>
     </div>
+    <p v-if="selected.length < 2">Select at least two lorebooks to merge.</p>
   </div>
 </template>
 
@@ -88,5 +99,13 @@ const exportMergedAsSillyTavern = () => {
   display: flex;
   flex-flow: column;
   background: var(--bg-secondary);
+  border: none;
+  border-radius: var(--radius-default);
+  padding: 1em;
+}
+
+.lorebook-editor-merge-tab-buttons {
+  display: flex;
+  gap: 0.5em;
 }
 </style>

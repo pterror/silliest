@@ -8,11 +8,15 @@ import { getMessageOrToString } from "../../lib/error";
 
 const error = ref<string>();
 
+const encodedGallery = location.hash.slice(1);
+
 const gallery = computedAsync(() =>
-  parseGalleryFromBase64(location.hash.slice(1)).catch((galleryLoadError) => {
-    error.value = getMessageOrToString(galleryLoadError);
-    return null;
-  })
+  encodedGallery === ""
+    ? Promise.resolve(null)
+    : parseGalleryFromBase64(encodedGallery).catch((galleryLoadError) => {
+        error.value = getMessageOrToString(galleryLoadError);
+        return null;
+      }),
 );
 
 watchEffect(() => {
@@ -23,15 +27,7 @@ const showEditButton = computed(
   () => new URLSearchParams(location.search).get("edit") === "true"
 );
 
-function goToEditPage() {
-  if (gallery.value) {
-    const editUrl = new URL(
-      `/gallery/create#${location.hash.slice(1)}`,
-      location.href
-    );
-    history.pushState(null, "", editUrl.toString());
-  }
-}
+const editUrl = `/gallery/create#${encodedGallery}`;
 </script>
 
 <template>
@@ -53,9 +49,7 @@ function goToEditPage() {
         v-html="markdownToHtml(gallery.description, { unsafe: true })"
       ></span>
     </div>
-    <button v-if="showEditButton" class="edit-button" @click="goToEditPage">
-      🖉 Edit
-    </button>
+    <a v-if="showEditButton" class="edit-button" :href="editUrl">🖉 Edit</a>
     <div class="gallery-items">
       <GalleryItemPreview
         v-for="(item, i) in gallery.items"
@@ -68,6 +62,12 @@ function goToEditPage() {
     <div>
       <p>Error loading gallery:</p>
       <p>{{ error }}</p>
+    </div>
+  </div>
+  <div v-else-if="encodedGallery === ''" class="Gallery empty">
+    <div>
+      <p>This page shows galleries shared as links.</p>
+      <p><a href="/gallery/create">Create a gallery</a> to get a link.</p>
     </div>
   </div>
   <div v-else class="Gallery loading">
@@ -83,6 +83,7 @@ function goToEditPage() {
   height: 100%;
 
   &.loading,
+  &.empty,
   &.error {
     display: grid;
     place-items: center;
@@ -109,6 +110,8 @@ function goToEditPage() {
 
 .edit-button {
   position: fixed;
+  color: inherit;
+  text-decoration: none;
   top: 10px;
   right: 10px;
   padding: 5px 10px;

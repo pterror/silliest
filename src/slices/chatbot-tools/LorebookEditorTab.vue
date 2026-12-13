@@ -1,38 +1,72 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { downloadBlob } from "../../lib/download";
-import { toCharacterBook, type AnyLorebook } from "./sillytavern";
 import { unsafeMutable } from "../../lib/object";
+import LorebookKeyList from "./LorebookKeyList.vue";
+import {
+  toCharacterBook,
+  type AnyLorebook,
+  type SillyTavernLorebookEntry,
+} from "./sillytavern";
+import type { CharacterBookEntry } from "./types";
 
-defineProps<{ name: string; defaultChecked: boolean }>();
+const props = defineProps<{ name: string; defaultChecked: boolean }>();
 const emit = defineEmits<{
   close: [];
 }>();
 
-const lorebook = defineModel<AnyLorebook>();
-const newKey = ref("");
-const newSecondaryKey = ref("");
+const lorebook = defineModel<AnyLorebook>({ required: true });
 
-const entries = computed(() => {
-  if (!lorebook.value) return [];
+type Entry = CharacterBookEntry | SillyTavernLorebookEntry;
+
+const entries = computed((): readonly Entry[] => {
   const entries = lorebook.value.entries;
   return Array.isArray(entries) ? entries : Object.values(entries);
 });
 
+const isSillyTavernEntry = (entry: Entry): entry is SillyTavernLorebookEntry =>
+  "uid" in entry;
+
+const getKeys = (entry: Entry, kind: "primary" | "secondary") =>
+  (isSillyTavernEntry(entry)
+    ? kind === "primary"
+      ? entry.key
+      : entry.keysecondary
+    : kind === "primary"
+      ? entry.keys
+      : entry.secondary_keys) ?? [];
+
+const setKeys = (
+  entry: Entry,
+  kind: "primary" | "secondary",
+  keys: readonly string[],
+) => {
+  const mutable = unsafeMutable(entry) as Record<string, unknown>;
+  const field = isSillyTavernEntry(entry)
+    ? kind === "primary"
+      ? "key"
+      : "keysecondary"
+    : kind === "primary"
+      ? "keys"
+      : "secondary_keys";
+  mutable[field] = keys;
+};
+
+const baseName = computed(() => props.name.replace(/\.json$/i, ""));
+
 const exportAsCcv2 = () => {
-  if (!lorebook.value) return;
-  const ccv2 = toCharacterBook(lorebook.value);
   downloadBlob(
-    new Blob([JSON.stringify(ccv2)], { type: "application/json" }),
-    "lorebook_ccv2.json",
+    new Blob([JSON.stringify(toCharacterBook(lorebook.value))], {
+      type: "application/json",
+    }),
+    `${baseName.value}_ccv2.json`,
   );
 };
 
 const exportAsSillyTavern = () => {
-  if (!lorebook.value) return;
   downloadBlob(
     new Blob([JSON.stringify(lorebook.value)], { type: "application/json" }),
-    "lorebook_sillytavern.json",
+    `${baseName.value}_sillytavern.json`,
   );
 };
 </script>
@@ -46,101 +80,95 @@ const exportAsSillyTavern = () => {
       :checked="defaultChecked"
     />
     {{ name }}
-    <button class="transition-bg" @click="emit('close')">&times;</button>
+    <button
+      class="transition-bg"
+      :aria-label="`Close ${name}`"
+      @click="emit('close')"
+    >
+      &times;
+    </button>
   </label>
   <div class="LorebookEditorTabContents tab-contents">
     <div class="lorebook-editor-tab-buttons">
       <button @click="exportAsCcv2">Export (Character Card v2)</button>
       <button @click="exportAsSillyTavern">Export (SillyTavern)</button>
     </div>
-    <div>
-      <div
-        v-for="entry in entries"
-        :key="'uid' in entry ? entry.uid : entry.id"
-      >
+    <p v-if="entries.length === 0">This lorebook has no entries.</p>
+    <fieldset
+      v-for="(entry, i) in entries"
+      :key="isSillyTavernEntry(entry) ? entry.uid : (entry.id ?? i)"
+      class="entry"
+    >
+      <div class="entry-row">
         <label>
-          <span>Name</span>
-          <input v-if="'name' in entry" v-model="entry.name" />
-          <input v-else v-model="entry.comment" />
+          Name
+          <input v-if="isSillyTavernEntry(entry)" v-model="entry.comment" />
+          <input v-else v-model="entry.name" />
         </label>
         <label>
-          <span>ID</span>
-          <input v-if="'uid' in entry" type="text" v-model="entry.uid" />
-          <input v-else type="text" v-model="entry.id" />
-        </label>
-        <label>
-          <span>Keys</span>
-          <div>
-            <input
-              v-if="'keys' in entry"
-              v-for="(key, i) in entry.keys"
-              :key="`${i}-a`"
-              v-model="entry.keys[i]"
-            />
-            <input
-              v-else-if="'key' in entry"
-              v-for="(key, i) in entry.key"
-              :key="`${i}-b`"
-              v-model="entry.key[i]"
-            />
-            <div>
-              <input type="text" v-model="newKey" placeholder="Add new key" />
-              <button
-                @click="
-                  unsafeMutable(
-                    'keys' in entry
-                      ? entry.keys
-                      : (unsafeMutable(entry).key ??= []),
-                  ).push(newKey)
-                "
-              >
-                Add
-              </button>
-            </div>
-          </div>
-        </label>
-        <label>
-          <span>Secondary Keys</span>
-          <div>
-            <input
-              v-if="'secondary_keys' in entry && entry.secondary_keys"
-              v-for="(_key, i) in entry.secondary_keys"
-              :key="`${i}-a`"
-              v-model="entry.secondary_keys[i]"
-            />
-            <input
-              v-else-if="'keysecondary' in entry"
-              v-for="(_key, i) in entry.keysecondary"
-              :key="`${i}-b`"
-              v-model="entry.keysecondary[i]"
-            />
-            <div>
-              <input
-                type="text"
-                v-model="newSecondaryKey"
-                placeholder="Add new secondary key"
-              />
-              <button
-                @click="
-                  unsafeMutable(
-                    'keys' in entry
-                      ? (unsafeMutable(entry).secondary_keys ??= [])
-                      : (unsafeMutable(entry).keysecondary ??= []),
-                  ).push(newSecondaryKey)
-                "
-              >
-                Add
-              </button>
-            </div>
-          </div>
+          ID
+          <input
+            v-if="isSillyTavernEntry(entry)"
+            v-model.number="entry.uid"
+            type="number"
+          />
+          <input v-else v-model.number="entry.id" type="number" />
         </label>
       </div>
-    </div>
+      <LorebookKeyList
+        label="Keys"
+        placeholder="Add key"
+        :model-value="getKeys(entry, 'primary')"
+        @update:model-value="setKeys(entry, 'primary', $event)"
+      />
+      <LorebookKeyList
+        label="Secondary keys"
+        placeholder="Add secondary key"
+        :model-value="getKeys(entry, 'secondary')"
+        @update:model-value="setKeys(entry, 'secondary', $event)"
+      />
+      <label class="content">
+        Content
+        <textarea v-model="entry.content" rows="6" />
+      </label>
+    </fieldset>
   </div>
 </template>
 
 <style scoped>
 .LorebookEditorTabContents {
-  align-items: center;
+  align-items: stretch;
+}
+
+.lorebook-editor-tab-buttons {
+  display: flex;
+  gap: 0.5em;
+  justify-content: center;
+}
+
+.entry {
+  display: flex;
+  flex-flow: column;
+  gap: 0.75em;
+  border: 1px solid var(--bg-tertiary);
+  border-radius: var(--radius-default);
+  padding: 1em;
+}
+
+.entry-row {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 1em;
+}
+
+.entry label {
+  display: flex;
+  flex-flow: column;
+  gap: 0.25em;
+}
+
+.content textarea {
+  width: 100%;
+  resize: vertical;
 }
 </style>

@@ -2,6 +2,7 @@
   font-family: sans-serif;
   color-scheme: light dark;
   --fg-primary: light-dark(#000000, #dddddd);
+  --fg-error: light-dark(#b00020, #ff8080);
   color: var(--fg-primary);
   --bg-primary: light-dark(#dddddd, #222222);
   --bg-secondary-opaque: light-dark(#d7d7d7, #333333);
