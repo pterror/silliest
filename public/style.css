@@ -284,3 +284,66 @@ blockquote::before {
   background: var(--bg-secondary);
   border-radius: 0.1em;
 }
+
+/* File intake: shared by `FileIntake.vue` and pages/files.astro. */
+
+.drop-area {
+  display: grid;
+  place-items: center;
+  flex: 1 0 auto;
+  min-height: 5em;
+  background-color: var(--bg-secondary);
+  border-radius: var(--radius-default);
+  transition-property: background-color;
+  transition-duration: 150ms;
+}
+
+.drop-area.dragging {
+  background-color: var(--bg-tertiary);
+}
+
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  font-size: 2em;
+  pointer-events: none;
+  background-color: color-mix(in srgb, var(--bg-primary) 75%, transparent);
+  outline: 0.15em dashed var(--fg-primary);
+  outline-offset: -0.5em;
+}
+
+.intake-entries {
+  margin: 0;
+  padding: 0.5em 1em;
+  list-style: none;
+  display: flex;
+  flex-flow: column;
+  gap: 0.25em;
+  border-radius: var(--radius-default);
+  background-color: var(--bg-secondary);
+}
+
+.intake-entries li {
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+}
+
+.intake-entry-label {
+  overflow-wrap: anywhere;
+}
+
+.intake-entry-pending {
+  opacity: 0.7;
+}
+
+.intake-entry-failed {
+  color: var(--fg-error);
+}
+
+.intake-entry-failed button {
+  margin-left: auto;
+}

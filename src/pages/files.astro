@@ -47,20 +47,6 @@ import Navbar from "../components/Navbar.astro";
         width: 30ch;
       }
 
-      #dropTarget {
-        display: grid;
-        place-items: center;
-        flex: 1 0 auto;
-        background-color: var(--bg-secondary);
-        border-radius: var(--radius-default);
-        transition-property: background-color;
-        transition-duration: 150ms;
-
-        &:hover {
-          background-color: var(--bg-tertiary);
-        }
-      }
-
       .status-success {
         color: oklch(var(--fg-lightness) var(--fg-colorization) 160);
       }
@@ -113,8 +99,16 @@ import Navbar from "../components/Navbar.astro";
       <div>
         <button id="uploadButton">Upload All!</button>
       </div>
-      <input id="filesInput" type="file" multiple />
+      <label>
+        Choose files to upload
+        <input id="filesInput" type="file" multiple />
+      </label>
       <div id="statusDisplay"></div>
+      <ul
+        id="failuresDisplay"
+        class="intake-entries hidden"
+        aria-live="polite"
+      ></ul>
       <div id="fileCountDisplay"></div>
       <div>
         <button id="copyAllButton">Copy all!</button>
@@ -134,8 +128,16 @@ import Navbar from "../components/Navbar.astro";
         <div id="progressBarFailures"></div>
       </div>
       <div id="filesDisplay" class="show-newlines">No files yet!</div>
-      <div id="dropTarget">Drop files here</div>
+      <div id="dropTarget" class="drop-area">
+        Drop files here, or paste files
+      </div>
+      <div id="dropOverlay" class="drop-overlay hidden" aria-hidden="true">
+        Drop to add
+      </div>
       <script>
+        import { listenForPageIntake } from "../lib/pageIntake";
+        import { getMessageOrToString } from "../lib/error";
+
         interface UploadedFile {
           readonly name: string;
           readonly url: string;
@@ -327,6 +329,53 @@ import Navbar from "../components/Navbar.astro";
           );
         }
 
+        interface UploadFailure {
+          readonly id: number;
+          readonly name: string;
+          readonly reason: string;
+        }
+        let uploadFailures: readonly UploadFailure[] = [];
+        let nextUploadFailureId = 0;
+        const failuresDisplay = document.getElementById(
+          "failuresDisplay",
+        ) as HTMLUListElement;
+        function setUploadFailures(failures: readonly UploadFailure[]) {
+          uploadFailures = failures;
+          failuresDisplay.classList.toggle("hidden", !failures.length);
+          failuresDisplay.replaceChildren(
+            ...failures.map((failure) => {
+              const item = document.createElement("li");
+              item.className = "intake-entry-failed";
+              const label = document.createElement("span");
+              label.className = "intake-entry-label";
+              label.textContent = failure.name;
+              const reason = document.createElement("span");
+              reason.textContent = `Failed: ${failure.reason}`;
+              const dismissButton = document.createElement("button");
+              dismissButton.className = "transition-bg";
+              dismissButton.setAttribute(
+                "aria-label",
+                `Dismiss ${failure.name}`,
+              );
+              dismissButton.title = "Dismiss";
+              dismissButton.textContent = "×";
+              dismissButton.addEventListener("click", () =>
+                setUploadFailures(
+                  uploadFailures.filter(({ id }) => id !== failure.id),
+                ),
+              );
+              item.append(label, reason, dismissButton);
+              return item;
+            }),
+          );
+        }
+        function addUploadFailure(name: string, reason: string) {
+          setUploadFailures([
+            ...uploadFailures,
+            { id: nextUploadFailureId++, name, reason },
+          ]);
+        }
+
         async function uploadFiles(files: readonly File[]) {
           if (!hasKey()) {
             showFailure("You need a key to use this uploader");
@@ -343,7 +392,7 @@ import Navbar from "../components/Navbar.astro";
           progressBar.hidden = false;
           updateProgress({ successes, failures, total });
           const failedFiles: File[] = [];
-          const errorMessages = new Set<string>();
+          setUploadFailures([]);
           await Promise.allSettled(
             files.map((file) =>
               uploadFile(file)
@@ -355,9 +404,7 @@ import Navbar from "../components/Navbar.astro";
                   (error: unknown) => {
                     failures += 1;
                     failedFiles.push(file);
-                    errorMessages.add(
-                      error instanceof Error ? error.message : String(error),
-                    );
+                    addUploadFailure(file.name, getMessageOrToString(error));
                   },
                 )
                 .finally(() => {
@@ -374,7 +421,7 @@ import Navbar from "../components/Navbar.astro";
             showSuccess(`${successes} files uploaded`);
           } else {
             showFailure(
-              `${failures} of ${total} uploads failed (${[...errorMessages].join("; ")}). Press 'Upload All!' again to retry them.`,
+              `${failures} of ${total} uploads failed. Press 'Upload All!' again to retry them.`,
             );
           }
           return { successes, failures, total, failedFiles };
@@ -383,17 +430,16 @@ import Navbar from "../components/Navbar.astro";
         const dropTarget = document.getElementById(
           "dropTarget",
         ) as HTMLDivElement;
-        function handleFilesDrag(event: DragEvent) {
-          event.preventDefault();
-        }
-        function handleFilesDrop(event: DragEvent) {
-          event.preventDefault();
-          if (event.dataTransfer?.files.length) {
-            setFiles(Array.from(event.dataTransfer.files));
-          }
-        }
-        dropTarget.addEventListener("dragover", handleFilesDrag);
-        dropTarget.addEventListener("drop", handleFilesDrop);
+        const dropOverlay = document.getElementById(
+          "dropOverlay",
+        ) as HTMLDivElement;
+        listenForPageIntake({
+          onFiles: (newFiles) => setFiles([...newFiles]),
+          onDraggingChange: (dragging) => {
+            dropTarget.classList.toggle("dragging", dragging);
+            dropOverlay.classList.toggle("hidden", !dragging);
+          },
+        });
 
         async function uploadSelectedFiles() {
           return await uploadFiles(files);
