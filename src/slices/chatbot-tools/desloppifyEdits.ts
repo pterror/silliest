@@ -2,7 +2,7 @@ import {
   DEFAULT_LINE_PROCESSORS,
   type LineProcessorsConfiguration,
 } from "./desloppify";
-import type { CharacterBookEntry, TavernCard } from "./types";
+import type { TavernCard, TavernCardV3 } from "./types";
 
 /** What the user has chosen for one card; it outlives the card's tab so closing can be undone. */
 export interface DesloppifyEdits {
@@ -33,11 +33,16 @@ export const initialEdits = (card: TavernCard): DesloppifyEdits => ({
 export const workSnapshot = (edits: DesloppifyEdits) =>
   JSON.stringify([edits.name, edits.tags, edits.editedDescription ?? null]);
 
+interface NamedEntry {
+  readonly name?: string | undefined;
+  readonly comment?: string | undefined;
+}
+
 /**
  * Lorebook entries name themselves in `name` (chub.ai) or `comment`
  * (SillyTavern); an entry with only one gets the other too.
  */
-const withNameAndComment = (entry: CharacterBookEntry): CharacterBookEntry => {
+const withNameAndComment = <Entry extends NamedEntry>(entry: Entry): Entry => {
   if (entry.name === undefined && entry.comment !== undefined) {
     return { ...entry, name: entry.comment };
   }
@@ -45,6 +50,35 @@ const withNameAndComment = (entry: CharacterBookEntry): CharacterBookEntry => {
     return { ...entry, comment: entry.name };
   }
   return entry;
+};
+
+/** The fields this tool edits, which V2 and V3 cards both keep in `data`. */
+interface EditableData {
+  readonly name: string;
+  readonly description: string;
+  readonly tags: readonly string[];
+  readonly character_book?:
+    { readonly entries: readonly NamedEntry[] } | null | undefined;
+}
+
+const editedData = <Data extends EditableData>(
+  data: Data,
+  edits: DesloppifyEdits,
+  description: string,
+): Data => {
+  const book = data.character_book;
+  return {
+    ...data,
+    name: edits.name,
+    description,
+    tags: [...edits.tags],
+    ...(book && {
+      character_book: {
+        ...book,
+        entries: book.entries.map(withNameAndComment),
+      },
+    }),
+  };
 };
 
 /**
@@ -58,23 +92,21 @@ export const editedCard = (
   description: string,
 ): TavernCard => {
   if (!("data" in card)) return { ...card, name: edits.name, description };
-  const book = card.data.character_book;
   return {
     ...card,
     // V2 cards often repeat the V1 fields at the top level for older readers.
     ...("name" in card && { name: edits.name }),
     ...("description" in card && { description }),
-    data: {
-      ...card.data,
-      name: edits.name,
-      description,
-      tags: [...edits.tags],
-      ...(book && {
-        character_book: {
-          ...book,
-          entries: book.entries.map(withNameAndComment),
-        },
-      }),
-    },
+    data: editedData(card.data, edits, description),
   };
 };
+
+/** {@link editedCard} for the V3 card a PNG may carry alongside its V2 card. */
+export const editedCardV3 = (
+  card: TavernCardV3,
+  edits: DesloppifyEdits,
+  description: string,
+): TavernCardV3 => ({
+  ...card,
+  data: editedData(card.data, edits, description),
+});

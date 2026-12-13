@@ -20,9 +20,11 @@ import {
   cardDescription,
   cardName,
   editedCard,
+  editedCardV3,
   type DesloppifyEdits,
 } from "./desloppifyEdits";
-import { encodeTavernCardPng } from "./characterCardPng";
+import { encodeTavernCardPng, readTavernCardV3 } from "./characterCardPng";
+import ActionButton from "../../components/ActionButton.vue";
 import { downloadBlob } from "../../lib/download";
 import { unsafeEntries } from "../../lib/object";
 import { showUndoNotice } from "../../lib/undoNotice";
@@ -148,14 +150,20 @@ const openInNewTab = (url: string) => {
   window.open(url, "_blank");
 };
 
+/** Throws, downloading nothing, if the PNG carries a V3 card that can't be read. */
 const download = () => {
-  const card = editedCard(
-    toRaw(props.card),
-    toRaw(props.edits),
-    outputDescription.value,
+  const png = toRaw(props.png);
+  const edits = toRaw(props.edits);
+  const description = outputDescription.value;
+  const cardV3 = readTavernCardV3(png);
+  const card = editedCard(toRaw(props.card), edits, description);
+  const fileBytes = encodeTavernCardPng(
+    png,
+    card,
+    cardV3 && editedCardV3(cardV3, edits, description),
   );
   downloadBlob(
-    new Blob([encodeTavernCardPng(toRaw(props.png), card)], {
+    new Blob([fileBytes], {
       type: "image/png",
     }),
     props.file.name.replace(
@@ -190,7 +198,7 @@ const download = () => {
       aria-label="Name"
     />
     <div class="buttons">
-      <button @click.stop="download">Download Fixed Card</button>
+      <ActionButton :action="download">Download Fixed Card</ActionButton>
       <button v-if="chubUrl != null" @click.stop="openInNewTab(chubUrl)">
         Open in Chub
       </button>

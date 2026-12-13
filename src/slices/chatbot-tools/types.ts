@@ -171,6 +171,33 @@ export const TavernCardV2 = cardObject({
   data: TavernCardV2Data,
 }).readonly();
 
+/**
+ * The parts of a V3 card that this site edits; the rest is kept as it is.
+ * See https://github.com/kwaroran/character-card-spec-v3/blob/main/SPEC_V3.md
+ */
+export type TavernCardV3 = z.infer<typeof TavernCardV3>;
+export const TavernCardV3 = cardObject({
+  spec: z.literal("chara_card_v3"),
+  spec_version: z.string(),
+  data: cardObject({
+    name: z.string(),
+    description: z.string(),
+    tags: z.array(z.string()).readonly(),
+    character_book: cardObject({
+      entries: z
+        .array(
+          cardObject({
+            name: z.optional(z.string()),
+            comment: z.optional(z.string()),
+          }).readonly(),
+        )
+        .readonly(),
+    })
+      .readonly()
+      .nullish(),
+  }).readonly(),
+}).readonly();
+
 export type TavernCard = z.infer<typeof TavernCard>;
 // V2 first: a union takes the first option that parses, and V2 cards usually
 // repeat the V1 fields at the top level, so they also parse as V1.
