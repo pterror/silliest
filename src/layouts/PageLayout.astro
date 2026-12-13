@@ -1,0 +1,49 @@
+---
+import Navbar from "../components/Navbar.astro";
+import { pageTitle, SITE_NAME } from "../lib/site";
+
+interface Props {
+  /** The page's name; omitted on the home page, whose title is the site name. */
+  title?: string;
+  description: string;
+  /**
+   * Whether to show `title` and `description` as the page's heading. Pages
+   * whose content brings its own top-level heading turn it off.
+   */
+  heading?: boolean;
+}
+
+const { title, description, heading = true } = Astro.props;
+const documentTitle = title === undefined ? SITE_NAME : pageTitle(title);
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="description" content={description} />
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:title" content={title ?? SITE_NAME} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content="/3c.png" />
+    <link rel="icon" type="image/png" href="/3c.png" />
+    <title>{documentTitle}</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <Navbar />
+    <main id="main" class="page">
+      {
+        heading && title !== undefined && (
+          <header class="page-header">
+            <h1>{title}</h1>
+            <p>{description}</p>
+          </header>
+        )
+      }
+      <slot />
+    </main>
+  </body>
+</html>

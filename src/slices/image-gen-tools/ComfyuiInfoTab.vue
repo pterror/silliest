@@ -11,7 +11,6 @@ import {
 import ComfyuiPromptNode from "./ComfyuiPromptNode.vue";
 import ComfyuiWorkflowNode from "./ComfyuiWorkflowNode.vue";
 import ComfyuiGraph from "./ComfyuiGraph.vue";
-import { hashString } from "../../lib/hash";
 import InfoTabShell from "./InfoTabShell.vue";
 import TabGroup from "../../components/TabGroup.vue";
 import TabTitle from "../../components/TabTitle.vue";
@@ -52,28 +51,6 @@ const negativePrompt = computed(() =>
   extractPromptContent(props.metadata.nodes, props.metadata.links, "negative"),
 );
 
-const typeColors = computed(() => {
-  const allTypes = new Set([
-    "text",
-    "number",
-    "lora",
-    ...(props.metadata.workflow?.nodes.flatMap((n) => [
-      ...n.inputs.map((i) => i.type),
-      ...n.outputs.map((o) => o.type),
-    ]) ?? []),
-  ]);
-  let styles = "";
-  for (const type of allTypes) {
-    const typeName = String(type).toLowerCase();
-    const hue = hashString(typeName) % 360;
-    styles += `
-.comfyui-workflow-node-type-${typeName} {
-  color: oklch(70% 30% ${hue}deg);
-}
-`;
-  }
-  return styles;
-});
 </script>
 
 <template>
@@ -160,7 +137,6 @@ const typeColors = computed(() => {
       </template>
     </TabGroup>
   </InfoTabShell>
-  <component is="style" v-html="typeColors"></component>
 </template>
 
 <style scoped>

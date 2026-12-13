@@ -1,25 +1,16 @@
 ---
-import Navbar from "../../components/Navbar.astro";
+import PageLayout from "../../layouts/PageLayout.astro";
+import ToolFallback from "../../components/ToolFallback.astro";
 import GalleryComponent from "../../slices/gallery/Gallery.vue";
+import { TOOLS } from "../../lib/site";
 ---
 
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <link rel="icon" type="image/png" href="/3c.png" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="generator" content={Astro.generator} />
-    <meta content="media gallery" property="og:site_name" />
-    <meta
-      content="go to /gallery/create to make your own"
-      property="og:description"
-    />
-    <link rel="shortcut icon" href="/3c.png" />
-    <title>gallery</title>
-    <link rel="stylesheet" href="/style.css" />
-  </head>
-  <body class="fullscreen-body">
-    <Navbar />
-    <GalleryComponent client:only />
-  </body>
-</html>
+<PageLayout
+  title="Gallery"
+  description={`A gallery shared as a link. Make your own with the ${TOOLS.galleryCreator.name}.`}
+  heading={false}
+>
+  <GalleryComponent client:only>
+    <ToolFallback slot="fallback" />
+  </GalleryComponent>
+</PageLayout>

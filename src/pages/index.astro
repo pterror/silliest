@@ -1,42 +1,24 @@
 ---
-import Navbar from "../components/Navbar.astro";
+import PageLayout from "../layouts/PageLayout.astro";
+import { TOOL_SECTIONS } from "../lib/site";
 ---
 
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <link rel="icon" type="image/png" href="/3c.png" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="generator" content={Astro.generator} />
-    <meta content="colon three c" property="og:site_name" />
-    <meta content="hi sillies" property="og:description" />
-    <meta content="/3c.png" property="og:image" />
-    <link rel="shortcut icon" href="/3c.png" />
-    <title>sillie.st</title>
-    <link rel="stylesheet" href="/style.css" />
-  </head>
-  <body class="fullscreen-body">
-    <Navbar />
-    <div>
-      <h1>hi sillies :3</h1>
-      <h2>tools</h2>
-      <ul>
-        <li><a href="/files">file uploader</a></li>
-        <li><a href="/gallery/create">image gallery creator</a></li>
-      </ul>
-      <h2>chatbot tools</h2>
-      <ul>
-        <li><a href="/tools/chatbot/chub">chub search</a></li>
-        <li><a href="/tools/chatbot/desloppify">desloppify</a></li>
-        <li><a href="/tools/chatbot/chat">chatlog viewer</a></li>
-        <li><a href="/tools/chatbot/lorebook">lorebook editor</a></li>
-      </ul>
-      <h2>image generation tools</h2>
-      <ul>
-        <li>
-          <a href="/tools/image-gen/image-info">image metadata viewer</a>
-        </li>
-      </ul>
-    </div>
-  </body>
-</html>
+<PageLayout description="Tools for chatbots, image generation and sharing files.">
+  <div>
+    <h1>hi sillies :3</h1>
+    {
+      TOOL_SECTIONS.map(({ heading, tools }) => (
+        <section>
+          <h2>{heading}</h2>
+          <ul>
+            {tools.map((tool) => (
+              <li>
+                <a href={tool.href}>{tool.name}</a>: {tool.description}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+  </div>
+</PageLayout>

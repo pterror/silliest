@@ -15,25 +15,24 @@ defineProps<{
 <template>
   <div class="ChubCardComment">
     <div class="chub-card-comment-container">
-      <label class="chub-card-comment-children-toggle">
-        <input class="invisible-checkbox" type="checkbox" checked />
-        <div
-          v-if="comment.children.length"
-          class="chub-card-comment-children-toggle-open"
-        >
+      <label
+        v-if="comment.children.length"
+        class="chub-card-comment-children-toggle"
+      >
+        <input
+          class="invisible-checkbox"
+          type="checkbox"
+          checked
+          :aria-label="`Show ${comment.children.length} ${comment.children.length === 1 ? 'reply' : 'replies'}`"
+        />
+        <div class="chub-card-comment-children-toggle-open" aria-hidden="true">
           +
         </div>
-        <div
-          v-if="comment.children.length"
-          class="chub-card-comment-children-toggle-close"
-        >
+        <div class="chub-card-comment-children-toggle-close" aria-hidden="true">
           -
         </div>
-        <div
-          v-if="!comment.children.length"
-          class="chub-card-comment-children-toggle-disabled"
-        ></div>
       </label>
+      <div v-else class="chub-card-comment-children-toggle-disabled"></div>
       <div
         class="chub-card-comment"
         :class="{
@@ -56,6 +55,7 @@ defineProps<{
               class="chub-card-comment-user-avatar"
               v-if="comment.avatarUrl"
               :src="comment.avatarUrl"
+              alt=""
             />
             <div class="chub-card-comment-user-avatar" v-else></div>
             <span>{{ comment.username }}</span>
@@ -80,6 +80,14 @@ defineProps<{
             <div
               class="chub-card-comment-rating"
               :class="!comment.rating ? 'chub-card-comment-rating-none' : ''"
+              v-bind="
+                comment.rating
+                  ? {
+                      role: 'img',
+                      'aria-label': `Rated ${comment.rating} out of 5`,
+                    }
+                  : { 'aria-hidden': 'true' }
+              "
             >
               <template v-for="i in 5" :key="i">
                 <span
@@ -175,7 +183,7 @@ input:checked ~ .chub-card-comment-children-toggle-open {
 
 .chub-card-comment-deleted {
   font-style: italic;
-  opacity: 70%;
+  color: var(--fg-secondary);
 }
 
 .chub-card-comment-header {
@@ -194,7 +202,7 @@ input:checked ~ .chub-card-comment-children-toggle-open {
   gap: 1em;
   align-items: center;
   font-size: 0.9em;
-  opacity: 70%;
+  color: var(--fg-secondary);
 }
 
 .chub-card-comment-user {

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, useId } from "vue";
-import { hashString } from "../../lib/hash";
-import type {
-  ComfyuiWorkflow,
-  ComfyuiWorkflowNodeData,
-  ComfyuiWorkflowNodeId,
+import {
+  typeHue,
+  type ComfyuiWorkflow,
+  type ComfyuiWorkflowNodeData,
+  type ComfyuiWorkflowNodeId,
 } from "./comfyui";
 
 const props = defineProps<{ workflow: ComfyuiWorkflow }>();
@@ -39,7 +39,7 @@ const TYPE_COLORS: Record<string, string> = {
 
 const typeColor = (type: string | number) =>
   TYPE_COLORS[String(type)] ??
-  `oklch(75% 0.12 ${hashString(String(type).toLowerCase()) % 360}deg)`;
+  `oklch(75% 0.12 ${typeHue(type)}deg)`;
 
 const truncate = (text: string, width: number) => {
   const max = Math.max(0, Math.floor(width / CHAR_WIDTH));
@@ -437,7 +437,7 @@ const onKeyDown = (event: KeyboardEvent) => {
 }
 
 .hint {
-  opacity: 0.75;
+  color: var(--fg-secondary);
   font-size: 0.9em;
 }
 

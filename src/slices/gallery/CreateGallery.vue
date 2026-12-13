@@ -203,12 +203,11 @@ watchEffect(() => {
 .CreateGallery {
   display: flex;
   flex-flow: column nowrap;
-  width: 100%;
-  height: 100%;
+  gap: 1em;
+  flex: 1 0 auto;
 }
 
 .content {
-  padding: 1em;
   display: flex;
   flex-flow: column nowrap;
   gap: 2em;

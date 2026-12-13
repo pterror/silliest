@@ -1,16 +1,17 @@
 ---
 import NavbarLink from "./NavbarLink.astro";
+import { SITE_NAME, TOOL_SECTIONS } from "../lib/site";
 ---
 
 <div class="Navbar">
-  <a href="/" class="Navbar__logo"> <img src="/3c.png" /></a>
-  <nav class="Navbar__links">
-    <NavbarLink href="/files">Files</NavbarLink>
-    <NavbarLink href="/gallery/create">Gallery</NavbarLink>
-    <NavbarLink href="/tools/chatbot/chub">Chub Search</NavbarLink>
-    <NavbarLink href="/tools/chatbot/desloppify">Desloppify</NavbarLink>
-    <NavbarLink href="/tools/chatbot/chat">Chatlog Viewer</NavbarLink>
-    <NavbarLink href="/tools/chatbot/lorebook">Lorebook Editor</NavbarLink>
-    <NavbarLink href="/tools/image-gen/image-info">Image Info</NavbarLink>
+  <a href="/" class="Navbar__logo">
+    <img src="/3c.png" alt={`${SITE_NAME} home`} />
+  </a>
+  <nav class="Navbar__links" aria-label="Tools">
+    {
+      TOOL_SECTIONS.flatMap(({ tools }) => tools).map((tool) => (
+        <NavbarLink href={tool.href}>{tool.name}</NavbarLink>
+      ))
+    }
   </nav>
 </div>

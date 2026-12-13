@@ -1,0 +1,34 @@
+---
+import { INTAKE_TEXT } from "./fileIntake";
+
+/**
+ * Static content shown in place of a `client:only` tool until it loads:
+ * pass it as the tool's `fallback` slot.
+ */
+interface Props {
+  /** Shows the file intake controls and drop area the tool starts with. */
+  intake?: boolean;
+}
+
+const { intake = false } = Astro.props;
+---
+
+{
+  intake ? (
+    <div class="file-intake">
+      <div class="intake-controls">
+        <label>
+          {INTAKE_TEXT.open}
+          <input type="file" multiple disabled />
+        </label>
+        <span class="intake-hint">{INTAKE_TEXT.hint}</span>
+      </div>
+      <div class="drop-area">{INTAKE_TEXT.dropArea}</div>
+    </div>
+  ) : (
+    <p>Loading…</p>
+  )
+}
+<noscript>
+  <p class="error-message">This tool needs JavaScript to run.</p>
+</noscript>

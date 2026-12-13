@@ -8,6 +8,8 @@ export const GalleryItem = z.object({
   type: z.enum(["image", "video", "audio"]).optional(),
   url: z.string().optional(),
   thumbnailUrl: z.string().optional(),
+  /** Describes the image for people who can't see it. */
+  alt: z.string().optional(),
   link: z.string().optional(),
   tags: z.array(z.string()).optional(),
   date: z.iso.datetime().optional(),

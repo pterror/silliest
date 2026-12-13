@@ -35,6 +35,7 @@ import ModalDialog from "../../components/ModalDialog.vue";
 import QueryState from "../../components/QueryState.vue";
 import CopyButton from "../../components/CopyButton.vue";
 import { chubProviderKey } from "./chubProvider";
+import { pageTitle, TOOLS } from "../../lib/site";
 import {
   computedSearchParameter,
   useComputedSearchParams,
@@ -293,7 +294,7 @@ const fullscreenCardQuery = useQuery({
 const title = computed(() => {
   const cardName = fullscreenCardQuery.data.value?.name;
   if (fullscreenCardId.value != null && cardName) {
-    return `${cardName} | chub`;
+    return pageTitle(cardName, TOOLS.chubSearch.name);
   }
   if (query.value.type === "search") {
     const authorString = author.value ? ` by ${author.value}` : "";
@@ -301,9 +302,12 @@ const title = computed(() => {
       ? ` on ${topics.value.join(", ")}`
       : "";
     const searchString = search.value ? `"${search.value}" ` : "";
-    return `${searchString}cards${authorString}${topicsString} | chub`;
+    return pageTitle(
+      `${searchString}cards${authorString}${topicsString}`,
+      TOOLS.chubSearch.name,
+    );
   }
-  return "timeline | chub";
+  return pageTitle("timeline", TOOLS.chubSearch.name);
 });
 
 watchEffect(() => {
@@ -505,7 +509,7 @@ const CHUB_KEY_SNIPPET = `navigator.clipboard.writeText(localStorage.getItem('UR
           class="chub-show-more-controls"
           :popovertarget="moreControlsId"
         >
-          ⚙ More controls
+          <span aria-hidden="true">⚙</span> More controls
         </button>
         <div :id="moreControlsId" class="chub-more-controls" popover>
           <div class="chub-controls">
@@ -658,7 +662,7 @@ const CHUB_KEY_SNIPPET = `navigator.clipboard.writeText(localStorage.getItem('UR
           class="chub-show-api-key-controls"
           :popovertarget="apiKeyControlsId"
         >
-          🔑️ API key
+          <span aria-hidden="true">🔑️</span> API key
         </button>
         <div :id="apiKeyControlsId" class="chub-api-key-controls" popover>
           API Key (⚠️ this is stored in local storage and sent to the API on
@@ -708,6 +712,7 @@ const CHUB_KEY_SNIPPET = `navigator.clipboard.writeText(localStorage.getItem('UR
             v-model="apiKey"
             type="text"
             placeholder="API Key"
+            aria-label="Chub API key"
             class="chub-api-key-input"
           />
         </div>
@@ -743,41 +748,63 @@ const CHUB_KEY_SNIPPET = `navigator.clipboard.writeText(localStorage.getItem('UR
         </label>
       </div>
       <div class="chub-topics">
-        <label>Tags</label>
+        <span>Tags</span>
         <div v-for="topic in topics" class="chub-topic">
           <span>
             {{ topic }}
           </span>
-          <button @click="removeTopic(topic)">&times;</button>
+          <button
+            :aria-label="`Remove tag ${topic}`"
+            title="Remove"
+            @click="removeTopic(topic)"
+          >
+            &times;
+          </button>
         </div>
         <div class="chub-add-topic">
           <input
             v-model="newTopic"
             @keyup.enter="addNewTopic"
-            placeholder="Add topic"
+            placeholder="Add tag"
+            aria-label="Tag to add"
             :size="1"
             class="chub-topic-input"
           />
-          <button @click="addNewTopic">+</button>
+          <button aria-label="Add tag" title="Add tag" @click="addNewTopic">
+            +
+          </button>
         </div>
       </div>
       <div class="chub-excluded-topics">
-        <label>Tags to exclude</label>
+        <span>Tags to exclude</span>
         <div v-for="topic in excludedTopics" class="chub-topic">
           <span>
             {{ topic }}
           </span>
-          <button @click="removeExcludedTopic(topic)">&times;</button>
+          <button
+            :aria-label="`Stop excluding tag ${topic}`"
+            title="Remove"
+            @click="removeExcludedTopic(topic)"
+          >
+            &times;
+          </button>
         </div>
         <div class="chub-add-excluded-topic">
           <input
             v-model="newExcludedTopic"
             @keyup.enter="addNewExcludedTopic"
-            placeholder="Add topic"
+            placeholder="Add tag"
+            aria-label="Tag to exclude"
             :size="1"
             class="chub-topic-input"
           />
-          <button @click="addNewExcludedTopic">+</button>
+          <button
+            aria-label="Exclude tag"
+            title="Exclude tag"
+            @click="addNewExcludedTopic"
+          >
+            +
+          </button>
         </div>
       </div>
       <QueryState
@@ -850,8 +877,7 @@ const CHUB_KEY_SNIPPET = `navigator.clipboard.writeText(localStorage.getItem('UR
 .Chub {
   display: flex;
   flex-flow: column nowrap;
-  width: 100%;
-  height: 100%;
+  flex: 1 0 auto;
 }
 
 .chub-card-dialog {
@@ -894,7 +920,7 @@ const CHUB_KEY_SNIPPET = `navigator.clipboard.writeText(localStorage.getItem('UR
   flex-flow: row wrap;
 }
 
-:is(.chub-topics, .chub-excluded-topics) > label {
+:is(.chub-topics, .chub-excluded-topics) > span {
   font-weight: bold;
 }
 

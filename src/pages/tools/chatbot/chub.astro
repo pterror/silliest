@@ -1,25 +1,14 @@
 ---
-import Navbar from "../../../components/Navbar.astro";
+import PageLayout from "../../../layouts/PageLayout.astro";
+import ToolFallback from "../../../components/ToolFallback.astro";
 import ChubComponent from "../../../slices/chatbot-tools/Chub.vue";
+import { TOOLS } from "../../../lib/site";
+
+const tool = TOOLS.chubSearch;
 ---
 
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <link rel="icon" type="image/png" href="/3c.png" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="generator" content={Astro.generator} />
-    <meta content="chub frontend" property="og:site_name" />
-    <meta
-      content="it's like chub.ai but it looks different"
-      property="og:description"
-    />
-    <link rel="shortcut icon" href="/3c.png" />
-    <title>chub</title>
-    <link rel="stylesheet" href="/style.css" />
-  </head>
-  <body class="fullscreen-body">
-    <Navbar />
-    <ChubComponent client:only />
-  </body>
-</html>
+<PageLayout title={tool.name} description={tool.description}>
+  <ChubComponent client:only>
+    <ToolFallback slot="fallback" />
+  </ChubComponent>
+</PageLayout>

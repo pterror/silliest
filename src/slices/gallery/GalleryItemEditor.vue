@@ -39,6 +39,10 @@ watchEffect(() => {
         <input type="text" name="url" v-model="item.thumbnailUrl" />
       </label>
       <label>
+        <span>Image description (alt text)</span>
+        <input type="text" name="alt" v-model="item.alt" />
+      </label>
+      <label>
         <span>Author Name</span>
         <input type="text" name="url" v-model="item.authorName" />
       </label>
@@ -63,7 +67,7 @@ watchEffect(() => {
       v-if="item.authorImage"
       :src="item.authorImage"
       class="author-avatar"
-      @click.stop
+      alt="Author image preview"
     />
     <img
       v-if="
@@ -72,6 +76,7 @@ watchEffect(() => {
       "
       :src="thumbnailUrl || ''"
       class="media"
+      :alt="item.alt || 'Image preview'"
     />
     <video
       v-else-if="item.url && item.type === 'video'"

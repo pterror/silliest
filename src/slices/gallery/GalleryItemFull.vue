@@ -43,7 +43,7 @@ const onKeydown = (event: KeyboardEvent) => {
 <template>
   <ModalDialog
     class="GalleryItemFull"
-    label="Gallery item"
+    :label="`Gallery item, ${position}`"
     @close="emit('close')"
     @keydown="onKeydown"
   >
@@ -51,6 +51,7 @@ const onKeydown = (event: KeyboardEvent) => {
       v-if="item.url && (item.type === 'image' || item.type == null)"
       :src="item.url"
       class="media"
+      :alt="item.alt ?? ''"
     />
     <video
       v-else-if="item.url && item.type === 'video'"
@@ -74,6 +75,7 @@ const onKeydown = (event: KeyboardEvent) => {
           v-if="item.authorImage"
           class="gallery-item-full-author-image"
           :src="item.authorImage"
+          :alt="item.authorName ? '' : 'Author'"
         />
         <span v-if="item.authorName" class="gallery-item-full-author-name">{{
           item.authorName
@@ -95,22 +97,20 @@ const onKeydown = (event: KeyboardEvent) => {
         v-html="markdownToHtml(item.description, { unsafe: true })"
       ></span>
     </div>
-    <button
-      class="toggle-visibility-button"
-      :aria-pressed="infoHidden"
-      title="Hide info"
-      @click="infoHidden = !infoHidden"
-    >
-      👁
-    </button>
-    <a
-      v-if="item.url"
-      :href="item.url"
-      target="_blank"
-      class="open-original-button"
-    >
-      Open Original
-    </a>
+    <div class="gallery-item-full-toolbar">
+      <button
+        class="toggle-visibility-button"
+        :aria-pressed="infoHidden"
+        aria-label="Hide info"
+        title="Hide info"
+        @click="infoHidden = !infoHidden"
+      >
+        👁
+      </button>
+      <a v-if="item.url" :href="item.url" target="_blank" class="button">
+        Open Original
+      </a>
+    </div>
     <template v-if="hasPrevious || hasNext">
       <button
         class="nav-button nav-previous"
@@ -177,22 +177,28 @@ const onKeydown = (event: KeyboardEvent) => {
   max-width: 70ch;
 }
 
-.toggle-visibility-button {
+.gallery-item-full-toolbar {
   position: absolute;
   top: 10px;
   left: 10px;
-  background: none;
-  border: none;
-  font-size: 1.5em;
-  border-radius: 50%;
-  cursor: pointer;
+  display: flex;
+  gap: 0.5em;
+  align-items: center;
+
+  > * {
+    background-color: var(--bg-secondary-opaque);
+  }
 }
 
-.open-original-button {
-  position: absolute;
-  top: 10px;
-  left: 40px;
-  padding: 0.5em 1em;
+.toggle-visibility-button {
+  display: grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  padding: 0;
+  font-size: 1.5em;
+  line-height: 1;
+  border-radius: 50%;
 }
 
 .nav-button {

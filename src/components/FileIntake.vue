@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FileIntake } from "./fileIntake";
+import { INTAKE_TEXT, type FileIntake } from "./fileIntake";
 
 const props = defineProps<{
   intake: FileIntake;
@@ -20,10 +20,10 @@ const onFileChange = (event: Event) => {
 </script>
 
 <template>
-  <div class="FileIntake">
+  <div class="file-intake">
     <div class="intake-controls">
       <label>
-        Open files
+        {{ INTAKE_TEXT.open }}
         <input
           type="file"
           multiple
@@ -31,9 +31,7 @@ const onFileChange = (event: Event) => {
           @change="onFileChange"
         />
       </label>
-      <span class="intake-hint">
-        or drop or paste files or URLs anywhere on the page
-      </span>
+      <span class="intake-hint">{{ INTAKE_TEXT.hint }}</span>
     </div>
     <ul v-if="entries.length" class="intake-entries" aria-live="polite">
       <li
@@ -58,34 +56,10 @@ const onFileChange = (event: Event) => {
     </ul>
     <slot />
     <div v-if="props.empty" class="drop-area" :class="{ dragging }">
-      Drop files here, or paste files or URLs
+      {{ INTAKE_TEXT.dropArea }}
     </div>
     <div v-if="dragging" class="drop-overlay" aria-hidden="true">
       Drop to add
     </div>
   </div>
 </template>
-
-<style scoped>
-.FileIntake {
-  display: flex;
-  flex-flow: column;
-  gap: 1em;
-  flex: 1 0 0;
-}
-
-.intake-controls {
-  display: flex;
-  flex-flow: row wrap;
-  gap: 0.5em;
-  align-items: center;
-}
-
-.intake-controls input[type="file"] {
-  max-width: 40ch;
-}
-
-.intake-hint {
-  opacity: 0.7;
-}
-</style>

@@ -21,7 +21,8 @@ import {
   chubAddTopicToUrl,
 } from "./chubHelpers";
 import { formatNumberWithMagnitude } from "../../lib/number";
-import { clickedImageSource, isPlainClick } from "../../lib/html";
+import { isPlainClick } from "../../lib/html";
+import { vEnlargeImages, type EnlargedImage } from "../../lib/enlargeImages";
 import ImagePreview from "../../components/ImagePreview.vue";
 import ActionButton from "../../components/ActionButton.vue";
 
@@ -69,10 +70,9 @@ const parent = computed(() => {
   return parentRaw;
 });
 
-const previewImage = ref<string>();
-const previewClickedImage = (event: MouseEvent) => {
-  const source = clickedImageSource(event);
-  if (source) previewImage.value = source;
+const previewImage = ref<EnlargedImage>();
+const showPreview = (image: EnlargedImage) => {
+  previewImage.value = image;
 };
 
 const downloadCard = async () =>
@@ -103,7 +103,7 @@ const blurred = computed(
           :src="card.avatar_url"
           class="chub-card-preview-image transition-filter"
           :class="{ 'blurred-medium': blurred }"
-          alt="Card Image"
+          :alt="card.name"
         />
       </a>
     </div>
@@ -112,16 +112,24 @@ const blurred = computed(
     </div>
     <div class="chub-card-preview-stats">
       <div :title="`${card.nMessages} messages`">
-        💬{{ formatNumberWithMagnitude(card.nMessages) }}
+        <span aria-hidden="true">💬</span
+        >{{ formatNumberWithMagnitude(card.nMessages) }}
+        <span class="visually-hidden">messages</span>
       </div>
       <div :title="`${card.starCount} downloads`">
-        ⬇️{{ formatNumberWithMagnitude(card.starCount) }}
+        <span aria-hidden="true">⬇️</span
+        >{{ formatNumberWithMagnitude(card.starCount) }}
+        <span class="visually-hidden">downloads</span>
       </div>
       <div :title="`${card.nChats} chats`">
-        📄{{ formatNumberWithMagnitude(card.nChats) }}
+        <span aria-hidden="true">📄</span
+        >{{ formatNumberWithMagnitude(card.nChats) }}
+        <span class="visually-hidden">chats</span>
       </div>
       <div :title="`${card.n_favorites} favorites`">
-        ⭐{{ formatNumberWithMagnitude(card.n_favorites) }}
+        <span aria-hidden="true">⭐</span
+        >{{ formatNumberWithMagnitude(card.n_favorites) }}
+        <span class="visually-hidden">favorites</span>
       </div>
     </div>
     <!-- For optimization purposes, only the total token count is now returned from the backend -->
@@ -139,7 +147,7 @@ const blurred = computed(
         </a>
         <ActionButton
           class="chub-card-preview-download-button"
-          aria-label="Download"
+          :aria-label="`Download ${card.name}`"
           title="Download"
           :action="downloadCard"
         >
@@ -178,8 +186,8 @@ const blurred = computed(
       </div>
     </div>
     <div
+      v-enlarge-images="showPreview"
       class="chub-card-preview-tagline"
-      @click="previewClickedImage"
       v-html="chubMarkdownToHtml(card.tagline, { unsafe: false })"
     ></div>
     <div class="chub-card-preview-topics">
@@ -191,6 +199,7 @@ const blurred = computed(
           isPlainClick($event) && (emit('addTopic', 'NSFW'), $event.preventDefault())
         "
         :title="isShadowNsfw ? 'Shadow NSFW' : 'NSFW'"
+        :aria-label="isShadowNsfw ? 'Shadow NSFW' : 'NSFW'"
       >
         {{ isShadowNsfw ? "(🔥)" : "🔥" }}
       </a>
@@ -202,6 +211,7 @@ const blurred = computed(
           isPlainClick($event) && (emit('addTopic', 'NSFL'), $event.preventDefault())
         "
         :title="isShadowNsfl ? 'Shadow NSFL' : 'NSFL'"
+        :aria-label="isShadowNsfl ? 'Shadow NSFL' : 'NSFL'"
       >
         {{ isShadowNsfl ? "(💀)" : "💀" }}
       </a>
@@ -218,6 +228,7 @@ const blurred = computed(
             isPlainClick($event) && (emit('addTopic', tag), $event.preventDefault())
           "
           :title="tag"
+          :aria-label="tag"
         >
           {{ icon }}
         </a>
@@ -238,7 +249,8 @@ const blurred = computed(
     </div>
     <ImagePreview
       v-if="previewImage"
-      :src="previewImage"
+      :src="previewImage.src"
+      :alt="previewImage.alt"
       @close="previewImage = undefined"
     />
   </div>
@@ -278,13 +290,12 @@ h2 {
 }
 
 .chub-card-preview-image {
-  cursor: pointer;
   height: 200px;
   width: 200px;
+}
 
-  &:hover {
-    filter: blur(0) brightness(0.8);
-  }
+a:is(:hover, :focus-visible) > .chub-card-preview-image {
+  filter: blur(0) brightness(0.8);
 }
 
 .chub-card-preview-tagline {
@@ -304,10 +315,6 @@ h2 {
 
 .chub-card-preview-tagline :deep(p) {
   margin: 0;
-}
-
-.chub-card-preview-tagline :deep(img) {
-  cursor: pointer;
 }
 
 .chub-card-preview-topics {
@@ -340,7 +347,7 @@ h2 {
   gap: 0.25em;
   justify-content: center;
   font-size: 0.8em;
-  opacity: 0.7;
+  color: var(--fg-secondary);
 }
 
 .chub-card-preview-metadata {
@@ -349,7 +356,7 @@ h2 {
   gap: 0.25em;
   align-items: center;
   font-size: 0.8em;
-  opacity: 0.7;
+  color: var(--fg-secondary);
 }
 
 .chub-card-preview-token-counts-details {
@@ -358,7 +365,7 @@ h2 {
   gap: 1em;
   justify-content: center;
   font-size: 0.8em;
-  opacity: 0.7;
+  color: var(--fg-secondary);
 }
 
 .chub-card-preview-open-in-workshop img {

@@ -3,6 +3,13 @@ import { getMessageOrToString } from "../lib/error";
 import { assertOk } from "../lib/http";
 import { listenForPageIntake } from "../lib/pageIntake";
 
+/** Wording shared by `FileIntake.vue` and `ToolFallback.astro`, which stands in for it until it loads. */
+export const INTAKE_TEXT = {
+  open: "Open files",
+  hint: "or drop or paste files or URLs anywhere on the page",
+  dropArea: "Drop files here, or paste files or URLs",
+} as const;
+
 /** An incoming item that hasn't become one of the tool's own items (yet). */
 export type IntakeEntry =
   | { readonly id: number; readonly label: string; readonly status: "pending" }

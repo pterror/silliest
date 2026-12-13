@@ -6,4 +6,6 @@ interface Props {
 const { href } = Astro.props;
 ---
 
-<a href={Astro.routePattern === href ? undefined : href}><slot /></a>
+<a href={href} aria-current={Astro.routePattern === href ? "page" : undefined}
+  ><slot /></a
+>

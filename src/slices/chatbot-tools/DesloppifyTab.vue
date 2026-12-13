@@ -25,6 +25,7 @@ import { unsafeEntries } from "../../lib/object";
 import { showUndoNotice } from "../../lib/undoNotice";
 import TabTitle from "../../components/TabTitle.vue";
 import ImagePreview from "../../components/ImagePreview.vue";
+import { vEnlargeImages } from "../../lib/enlargeImages";
 
 const props = defineProps<{
   readonly file: File;
@@ -205,9 +206,10 @@ const download = () => {
   <div class="tab-contents">
     <img
       v-if="imageUrl"
-      class="image transition-bg darken-on-hover"
+      v-enlarge-images="() => (fullscreenPreviewVisible = true)"
+      class="image"
       :src="imageUrl"
-      @click="fullscreenPreviewVisible = true"
+      :alt="title"
     />
     <input
       v-model="edits.name"
@@ -223,7 +225,9 @@ const download = () => {
       </button>
     </div>
     <div>
-      <button :popovertarget="processorListId">⚙ Processors</button>
+      <button :popovertarget="processorListId">
+        <span aria-hidden="true">⚙</span> Processors
+      </button>
       <div :id="processorListId" class="processors" popover>
         <label
           v-for="processor in ALL_LINE_PROCESSORS"
@@ -337,6 +341,7 @@ const download = () => {
   <ImagePreview
     v-if="fullscreenPreviewVisible && imageUrl"
     :src="imageUrl"
+    :alt="title"
     @close="fullscreenPreviewVisible = false"
   />
 </template>
@@ -454,7 +459,7 @@ const download = () => {
 .processor-description {
   display: block;
   font-size: 0.85em;
-  opacity: 0.75;
+  color: var(--fg-secondary);
 }
 
 .tags-buttons > :not(.error-message) {
@@ -468,7 +473,6 @@ const download = () => {
 .image {
   height: 256px;
   margin: 0 auto;
-  cursor: pointer;
   border-radius: 0.25em;
 }
 

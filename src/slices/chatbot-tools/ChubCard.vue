@@ -36,7 +36,8 @@ import TabTitle from "../../components/TabTitle.vue";
 import ImagePreview from "../../components/ImagePreview.vue";
 import ActionButton from "../../components/ActionButton.vue";
 import QueryState from "../../components/QueryState.vue";
-import { clickedImageSource, isPlainClick } from "../../lib/html";
+import { isPlainClick } from "../../lib/html";
+import { vEnlargeImages, type EnlargedImage } from "../../lib/enlargeImages";
 
 const props = defineProps<{
   card: ChubCard<true>;
@@ -54,7 +55,7 @@ const configQuery = useQuery(chubQueryOptions("chubFetchEntireConfig", []));
 const config = configQuery.data;
 const { username, avatarUrl, blurNsfw, showCustomCss, showWorkshopLink } =
   inject(chubProviderKey)!;
-const previewImage = ref<string>();
+const previewImage = ref<EnlargedImage>();
 const chatPreview = ref(true);
 const viewRawText = ref(false);
 
@@ -102,9 +103,8 @@ const shouldShowCustomCss = computed(
     showCustomCss.value,
 );
 
-const previewClickedImage = (event: MouseEvent) => {
-  const source = clickedImageSource(event);
-  if (source) previewImage.value = source;
+const showPreview = (image: EnlargedImage) => {
+  previewImage.value = image;
 };
 
 const macros = computed(() =>
@@ -196,11 +196,10 @@ watchEffect(() => {
   <div class="ChubCard">
     <div class="chub-card-image">
       <img
+        v-enlarge-images="showPreview"
         :src="card.max_res_url"
-        class="transition-bg darken-on-hover"
         :class="{ blurred }"
-        alt="Card Image"
-        @click="previewImage = card.max_res_url"
+        :alt="card.name"
       />
     </div>
     <div class="chub-card-content">
@@ -213,7 +212,7 @@ watchEffect(() => {
         >
           <img
             src="https://tools.theworkshop.team/favicon.ico"
-            alt="The Workshop"
+            alt=""
           />
           <span>Open on Workshop</span>
         </a>
@@ -236,7 +235,7 @@ watchEffect(() => {
           title="Close (Esc)"
           @click="emit('close')"
         >
-          <svg viewBox="0 0 16 16" height="16" width="16">
+          <svg viewBox="0 0 16 16" height="16" width="16" aria-hidden="true">
             <path
               d="M3 3l10 10M3 13l10-10"
               stroke="currentColor"
@@ -250,7 +249,7 @@ watchEffect(() => {
       <h1>{{ card.name }}</h1>
       <h2
         v-if="card.definition.name !== card.name"
-        class="chub-card-macro-char"
+        class="chub-card-macro-char hued"
       >
         {{ card.definition.name }}
       </h2>
@@ -264,6 +263,7 @@ watchEffect(() => {
               (emit('addTopic', 'NSFW'), $event.preventDefault())
           "
           :title="isShadowNsfw ? 'Shadow NSFW' : 'NSFW'"
+          :aria-label="isShadowNsfw ? 'Shadow NSFW' : 'NSFW'"
         >
           {{ isShadowNsfw ? "(🔥)" : "🔥" }}
         </a>
@@ -276,6 +276,7 @@ watchEffect(() => {
               (emit('addTopic', 'NSFL'), $event.preventDefault())
           "
           :title="isShadowNsfl ? 'Shadow NSFL' : 'NSFL'"
+          :aria-label="isShadowNsfl ? 'Shadow NSFL' : 'NSFL'"
         >
           {{ isShadowNsfl ? "(💀)" : "💀" }}
         </a>
@@ -321,19 +322,29 @@ watchEffect(() => {
       </div>
       <div class="chub-card-stats">
         <div :title="`${card.nMessages} messages`">
-          💬{{ formatNumberWithMagnitude(card.nMessages) }}
+          <span aria-hidden="true">💬</span
+          >{{ formatNumberWithMagnitude(card.nMessages) }}
+          <span class="visually-hidden">messages</span>
         </div>
         <div :title="`${card.starCount} downloads`">
-          ⬇️{{ formatNumberWithMagnitude(card.starCount) }}
+          <span aria-hidden="true">⬇️</span
+          >{{ formatNumberWithMagnitude(card.starCount) }}
+          <span class="visually-hidden">downloads</span>
         </div>
         <div :title="`${card.nChats} chats`">
-          📄{{ formatNumberWithMagnitude(card.nChats) }}
+          <span aria-hidden="true">📄</span
+          >{{ formatNumberWithMagnitude(card.nChats) }}
+          <span class="visually-hidden">chats</span>
         </div>
         <div :title="`${card.n_favorites} favorites`">
-          ⭐{{ formatNumberWithMagnitude(card.n_favorites) }}
+          <span aria-hidden="true">⭐</span
+          >{{ formatNumberWithMagnitude(card.n_favorites) }}
+          <span class="visually-hidden">favorites</span>
         </div>
         <div :title="`${card.n_public_chats} public chats`">
-          🌐{{ formatNumberWithMagnitude(card.n_public_chats) }}
+          <span aria-hidden="true">🌐</span
+          >{{ formatNumberWithMagnitude(card.n_public_chats) }}
+          <span class="visually-hidden">public chats</span>
         </div>
       </div>
       <div v-if="tokenCounts" class="chub-card-token-counts">
@@ -395,11 +406,11 @@ watchEffect(() => {
         </label>
       </div>
       <img
+        v-enlarge-images="showPreview"
         :src="card.max_res_url"
-        class="chub-card-image-inline transition-bg darken-on-hover"
+        class="chub-card-image-inline"
         :class="{ blurred }"
-        alt="Card Image"
-        @click="previewImage = card.max_res_url"
+        :alt="card.name"
       />
       <template v-if="card.tagline">
         <details
@@ -411,7 +422,7 @@ watchEffect(() => {
           <summary>Tagline</summary>
           <p
             class="chub-card-tagline"
-            @click="previewClickedImage"
+            v-enlarge-images="showPreview"
             v-html="
               chubMarkdownToHtml(card.tagline, {
                 unsafe: shouldShowCustomCss,
@@ -424,7 +435,7 @@ watchEffect(() => {
         <p
           v-else
           class="chub-card-tagline"
-          @click="previewClickedImage"
+          v-enlarge-images="showPreview"
           v-html="
             chubMarkdownToHtml(card.tagline, {
               unsafe: shouldShowCustomCss,
@@ -446,7 +457,7 @@ watchEffect(() => {
         />
         <div
           class="chub-card-creators-notes tab-contents"
-          @click="previewClickedImage"
+          v-enlarge-images="showPreview"
           v-html="
             chubMarkdownToHtml(card.description, {
               unsafe: shouldShowCustomCss,
@@ -463,7 +474,7 @@ watchEffect(() => {
         />
         <div
           class="chub-card-description tab-contents"
-          @click="previewClickedImage"
+          v-enlarge-images="showPreview"
           v-html="
             chubMarkdownToHtml(card.definition.personality, {
               unsafe: shouldShowCustomCss,
@@ -480,7 +491,7 @@ watchEffect(() => {
           />
           <div
             class="chub-card-personality tab-contents"
-            @click="previewClickedImage"
+            v-enlarge-images="showPreview"
             v-html="
               chubMarkdownToHtml(card.definition.tavern_personality, {
                 unsafe: shouldShowCustomCss,
@@ -498,7 +509,7 @@ watchEffect(() => {
           />
           <div
             class="chub-card-scenario tab-contents"
-            @click="previewClickedImage"
+            v-enlarge-images="showPreview"
             v-html="
               chubMarkdownToHtml(card.definition.scenario, {
                 unsafe: shouldShowCustomCss,
@@ -529,7 +540,7 @@ watchEffect(() => {
             />
             <div
               class="tab-contents"
-              @click="previewClickedImage"
+              v-enlarge-images="showPreview"
               v-html="
                 chubMarkdownToHtml(card.definition.first_message, {
                   unsafe: shouldShowCustomCss,
@@ -552,7 +563,7 @@ watchEffect(() => {
               />
               <div
                 class="tab-contents"
-                @click="previewClickedImage"
+                v-enlarge-images="showPreview"
                 v-html="
                   chubMarkdownToHtml(msg, {
                     unsafe: shouldShowCustomCss,
@@ -590,7 +601,7 @@ watchEffect(() => {
                   >
                     <img
                       :src="card.avatar_url"
-                      alt="Character Image"
+                      alt=""
                       class="chub-card-message-avatar"
                     />
                     <span>{{ card.definition.name }}</span>
@@ -601,14 +612,14 @@ watchEffect(() => {
                   <div v-else class="chub-card-message-author">
                     <img
                       :src="avatarUrl"
-                      alt="Character Image"
+                      alt=""
                       class="chub-card-message-avatar"
                     />
                     <span>{{ username }}</span>
                   </div>
                   <div
                     class="chub-card-message-content"
-                    @click="previewClickedImage"
+                    v-enlarge-images="showPreview"
                     v-html="
                       chubMarkdownToHtml(message.content, {
                         unsafe: shouldShowCustomCss,
@@ -630,7 +641,7 @@ watchEffect(() => {
           />
           <div
             class="chub-card-system-prompt tab-contents"
-            @click="previewClickedImage"
+            v-enlarge-images="showPreview"
             v-html="
               chubMarkdownToHtml(card.definition.system_prompt, {
                 unsafe: shouldShowCustomCss,
@@ -648,7 +659,7 @@ watchEffect(() => {
           />
           <div
             class="chub-card-system-prompt tab-contents"
-            @click="previewClickedImage"
+            v-enlarge-images="showPreview"
             v-html="
               chubMarkdownToHtml(card.definition.post_history_instructions, {
                 unsafe: shouldShowCustomCss,
@@ -702,13 +713,16 @@ watchEffect(() => {
           </div>
           <div v-else class="chub-card-gallery">
             <img
-              v-for="image in gallery"
+              v-for="(image, i) in gallery"
               :key="image.uuid"
+              v-enlarge-images="showPreview"
               :src="image.preview ?? image.primary_image_path"
-              class="transition-bg darken-on-hover"
+              :data-full-src="image.primary_image_path"
               :class="{ blurred }"
-              alt="Gallery Image"
-              @click="previewImage = image.primary_image_path"
+              :alt="
+                image.description ||
+                `${card.name}: gallery image ${i + 1} of ${gallery.length}`
+              "
             />
           </div>
         </QueryState>
@@ -782,7 +796,8 @@ watchEffect(() => {
   </div>
   <ImagePreview
     v-if="previewImage"
-    :src="previewImage"
+    :src="previewImage.src"
+    :alt="previewImage.alt"
     @close="previewImage = undefined"
   />
 </template>
@@ -801,14 +816,7 @@ watchEffect(() => {
 }
 
 .ChubCard :deep(img:not(.chub-card-message-avatar, dialog img)) {
-  cursor: pointer;
   border-radius: var(--radius-default);
-}
-
-.ChubCard :deep(img:not(.chub-card-message-avatar, dialog img):hover) {
-  filter: brightness(0.8);
-  transition-property: filter;
-  transition-duration: 150ms;
 }
 
 .chub-card-tab-bar-spacer {
@@ -870,7 +878,6 @@ watchEffect(() => {
 }
 
 .chub-card-image {
-  cursor: pointer;
   position: sticky;
   top: 0;
   display: grid;
@@ -888,7 +895,6 @@ watchEffect(() => {
 }
 
 .chub-card-image-inline {
-  cursor: pointer;
   display: none;
   align-self: center;
   max-height: 50vh;
@@ -1004,7 +1010,7 @@ watchEffect(() => {
 }
 
 .chub-card-message-error {
-  color: oklch(80% 30% 20);
+  color: var(--fg-error);
 }
 
 .chub-card-no-results {
@@ -1040,7 +1046,7 @@ watchEffect(() => {
   flex-flow: column nowrap;
   align-items: center;
   font-size: 0.9em;
-  opacity: 0.8;
+  color: var(--fg-secondary);
 }
 
 .chub-card-token-counts-summary,
@@ -1053,7 +1059,7 @@ watchEffect(() => {
 
 .chub-card-stats {
   font-size: 0.9em;
-  opacity: 0.7;
+  color: var(--fg-secondary);
   display: flex;
   flex-flow: row wrap;
   gap: 0.25em 1em;
@@ -1065,7 +1071,7 @@ watchEffect(() => {
   flex-flow: column nowrap;
   align-items: center;
   font-size: 0.9em;
-  opacity: 0.8;
+  color: var(--fg-secondary);
 }
 
 .chub-card-token-counts-details {
@@ -1081,7 +1087,7 @@ watchEffect(() => {
   gap: 0.25em;
   align-items: center;
   font-size: 0.9em;
-  opacity: 0.7;
+  color: var(--fg-secondary);
 }
 
 .chub-card-comments {
@@ -1096,14 +1102,14 @@ watchEffect(() => {
 }
 
 :deep(.chub-card-macro) {
-  color: oklch(80% 30% 180);
+  --hue: 180;
 }
 
 :deep(.chub-card-macro-char) {
-  color: oklch(80% 30% 330);
+  --hue: 330;
 }
 
 :deep(.chub-card-macro-user) {
-  color: oklch(80% 30% 240);
+  --hue: 240;
 }
 </style>

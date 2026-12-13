@@ -62,7 +62,7 @@ function rehypeReplaceMacros(macros: Record<string, string> | undefined) {
               type: "element",
               tagName: "span",
               properties: {
-                className: `chub-card-macro chub-card-macro-${macroName}`,
+                className: `chub-card-macro chub-card-macro-${macroName} hued`,
               },
               children: [{ type: "text", value: macros[macroName] }],
             });

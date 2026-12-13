@@ -165,6 +165,6 @@ th {
   text-align: start;
   padding-inline-end: 1em;
   font-weight: normal;
-  opacity: 0.7;
+  color: var(--fg-secondary);
 }
 </style>

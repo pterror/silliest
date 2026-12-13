@@ -1,42 +1,54 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, useId } from "vue";
 import type { GalleryItem } from "./types";
 import { markdownToHtml } from "../../lib/markdown";
 
-const props = defineProps<{ item: GalleryItem }>();
+const props = defineProps<{
+  item: GalleryItem;
+  /** Names the item when it has no title or image description. */
+  fallbackLabel: string;
+}>();
 const emit = defineEmits<{ open: [] }>();
+
+const titleId = useId();
 
 const thumbnailUrl = computed(
   () => props.item.thumbnailUrl || props.item.url,
 );
-
-/** Links inside the preview (the author's, or in the title's markdown) only follow the link. */
-const onClick = (event: MouseEvent) => {
-  if (event.target instanceof Element && event.target.closest("a[href]")) {
-    return;
-  }
-  emit("open");
-};
 </script>
 
 <template>
-  <div class="GalleryItemPreview" @click="onClick">
-    <img
-      v-if="
-        thumbnailUrl ||
-        (item.url && (item.type === 'image' || item.type == null))
+  <div class="GalleryItemPreview">
+    <!-- Covers the whole preview, under its media controls and links. -->
+    <button
+      type="button"
+      class="gallery-item-preview-open"
+      aria-haspopup="dialog"
+      v-bind="
+        item.title
+          ? { 'aria-labelledby': titleId }
+          : { 'aria-label': item.alt || fallbackLabel }
       "
-      :src="thumbnailUrl || ''"
-      class="media"
-    />
+      @click="emit('open')"
+    >
+      <img
+        v-if="
+          thumbnailUrl ||
+          (item.url && (item.type === 'image' || item.type == null))
+        "
+        :src="thumbnailUrl || ''"
+        class="media"
+        :alt="item.alt ?? ''"
+      />
+    </button>
     <video
-      v-else-if="item.url && item.type === 'video'"
+      v-if="!thumbnailUrl && item.url && item.type === 'video'"
       :src="item.url"
       class="media"
       controls
     ></video>
     <audio
-      v-else-if="item.url && item.type === 'audio'"
+      v-else-if="!thumbnailUrl && item.url && item.type === 'audio'"
       :src="item.url"
       class="media"
       controls
@@ -44,6 +56,7 @@ const onClick = (event: MouseEvent) => {
     <div class="gallery-item-preview-info">
       <span
         v-if="item.title"
+        :id="titleId"
         class="gallery-item-preview-title"
         v-html="markdownToHtml(item.title, { unsafe: true })"
       ></span>
@@ -56,6 +69,7 @@ const onClick = (event: MouseEvent) => {
           v-if="item.authorImage"
           class="gallery-item-preview-author-image"
           :src="item.authorImage"
+          :alt="item.authorName ? '' : 'Author'"
         />
         <span v-if="item.authorName" class="gallery-item-preview-author-name">
           {{ item.authorName }}
@@ -69,7 +83,20 @@ const onClick = (event: MouseEvent) => {
 .GalleryItemPreview {
   position: relative;
   aspect-ratio: 1 / 1;
+}
+
+.gallery-item-preview-open {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: none;
+  background: none;
   cursor: pointer;
+}
+
+.gallery-item-preview-open:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 .media {
@@ -83,6 +110,7 @@ const onClick = (event: MouseEvent) => {
   transform: translate(-50%, -50%);
 }
 
+/* Clicks on the info open the item, except on its links. */
 .gallery-item-preview-info {
   position: absolute;
   display: flex;
@@ -93,6 +121,11 @@ const onClick = (event: MouseEvent) => {
   background: rgba(0, 0, 0, 0.5);
   color: white;
   padding: 0.5em;
+  pointer-events: none;
+}
+
+.gallery-item-preview-info :deep(a[href]) {
+  pointer-events: auto;
 }
 
 .gallery-item-preview-title {

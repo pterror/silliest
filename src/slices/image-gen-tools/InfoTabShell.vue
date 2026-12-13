@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import TabTitle from "../../components/TabTitle.vue";
 import ImagePreview from "../../components/ImagePreview.vue";
+import { vEnlargeImages } from "../../lib/enlargeImages";
 
 defineProps<{
   fileName: string;
@@ -25,15 +26,17 @@ const fullscreenPreviewVisible = ref(false);
   <div class="InfoTabContents tab-contents">
     <img
       v-if="imageUrl"
-      class="image transition-bg darken-on-hover"
+      v-enlarge-images="() => (fullscreenPreviewVisible = true)"
+      class="image"
       :src="imageUrl"
-      @click="fullscreenPreviewVisible = true"
+      :alt="fileName"
     />
     <slot />
   </div>
   <ImagePreview
     v-if="fullscreenPreviewVisible && imageUrl"
     :src="imageUrl"
+    :alt="fileName"
     @close="fullscreenPreviewVisible = false"
   />
 </template>
@@ -42,7 +45,6 @@ const fullscreenPreviewVisible = ref(false);
 .image {
   height: 256px;
   margin: 0 auto;
-  cursor: pointer;
   border-radius: 0.25em;
 }
 </style>

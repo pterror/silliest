@@ -2,7 +2,13 @@
   font-family: sans-serif;
   color-scheme: light dark;
   --fg-primary: light-dark(#000000, #dddddd);
-  --fg-error: light-dark(#b00020, #ff8080);
+  /* Text colors are at least 4.5:1 against --bg-primary and --bg-secondary in both schemes. */
+  --fg-secondary: light-dark(#4a4a4a, #ababab);
+  --fg-error: light-dark(#a3001e, #ff8080);
+  --fg-success: light-dark(oklch(42% 0.12 150), oklch(82% 0.09 150));
+  --fg-info: light-dark(oklch(42% 0.12 240), oklch(82% 0.09 240));
+  /* At least 3:1 against --bg-primary and --bg-secondary in both schemes. */
+  --border-control: light-dark(#6b6b6b, #8a8a8a);
   color: var(--fg-primary);
   --bg-primary: light-dark(#dddddd, #222222);
   --bg-secondary-opaque: light-dark(#d7d7d7, #333333);
@@ -15,6 +21,18 @@
   --blur-default: blur(32px);
   --radius-small: 0.25em;
   --radius-default: 0.5em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* Not zero, so that transition and animation end events still fire. */
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 html {
@@ -33,9 +51,47 @@ body {
   flex: 1 0 auto;
 }
 
-body > :not(:is(#oneko, .Navbar)) {
+/* Layout: `src/layouts/PageLayout.astro`. A page's content fills the rest of the window. */
+
+.page {
   flex: 1 0 auto;
+  display: flex;
+  flex-flow: column;
+  gap: 1em;
   padding: 1em;
+}
+
+.page-header {
+  h1 {
+    margin: 0;
+  }
+
+  p {
+    margin: 0.25em 0 0;
+    color: var(--fg-secondary);
+  }
+}
+
+.skip-link {
+  position: absolute;
+  top: 0.5em;
+  left: 0.5em;
+  z-index: 1002;
+  padding: 0.5em 1em;
+  border-radius: var(--radius-default);
+  background-color: var(--bg-secondary-opaque);
+  color: var(--fg-primary);
+}
+
+/* Read by assistive technology but not shown. */
+.visually-hidden,
+.skip-link:not(:focus) {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 h1,
@@ -61,12 +117,6 @@ summary {
 }
 
 .transition-filter {
-  transition-property: filter;
-  transition-duration: 150ms;
-}
-
-.darken-on-hover:hover {
-  filter: brightness(0.8);
   transition-property: filter;
   transition-duration: 150ms;
 }
@@ -106,8 +156,14 @@ button,
   color: var(--fg-primary);
   background-color: var(--bg-secondary);
   border-radius: 0.5em;
-  border: none;
+  border: 1px solid var(--border-control);
   padding: 0.2em 0.5em;
+}
+
+input,
+select,
+textarea {
+  font-size: 100%;
 }
 
 button:not(:disabled):hover,
@@ -123,6 +179,12 @@ button:not(:disabled):hover,
   padding: 0;
 }
 
+/* The label stands in for its hidden input, so it shows the input's focus. */
+label:has(> :is(.invisible-radio, .invisible-checkbox):focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 .loading {
   display: grid;
   place-items: center;
@@ -131,13 +193,24 @@ button:not(:disabled):hover,
 }
 
 .faded {
-  opacity: 0.75;
+  color: var(--fg-secondary);
+}
+
+/* Text colored by `--hue` (an angle), as readable as --fg-success and --fg-info. */
+.hued,
+q {
+  color: light-dark(oklch(42% 0.12 var(--hue)), oklch(82% 0.09 var(--hue)));
+}
+
+q {
+  --hue: 240;
 }
 
 .tab-title {
   display: flex;
   align-items: center;
   gap: 0.25em;
+  border: 1px solid transparent;
   border-radius: 0.25em;
   padding: 0.25em 0.5em;
   max-width: 30ch;
@@ -152,11 +225,7 @@ button:not(:disabled):hover,
 
 .tab-title:has(:checked) {
   background: var(--bg-secondary);
-}
-
-.tab-title:has(:focus-visible) {
-  outline: 2px solid currentColor;
-  outline-offset: 1px;
+  border-color: var(--border-control);
 }
 
 .tab-contents {
@@ -192,6 +261,23 @@ button:not(:disabled):hover,
 
 .blurred {
   filter: var(--blur-default);
+}
+
+/* Enlargeable images: marked by `src/lib/enlargeImages.ts`. Hovering or focusing one also unblurs it. */
+
+img[data-enlargeable] {
+  cursor: zoom-in;
+  transition-property: filter;
+  transition-duration: 150ms;
+}
+
+img[data-enlargeable]:is(:hover, :focus-visible) {
+  filter: brightness(0.8);
+}
+
+img[data-enlargeable]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 [popover] {
@@ -238,16 +324,16 @@ a[target="_blank"]::after {
     text-decoration: none;
     color: var(--fg-primary);
     padding: 0.2em 0.5em;
+    border: 1px solid transparent;
     border-radius: var(--radius-small);
 
     &:hover {
       text-decoration: underline;
     }
 
-    &:not([href]) {
-      cursor: default;
-      text-decoration: none;
-      background: var(--bg-tertiary);
+    &[aria-current="page"] {
+      background: var(--bg-secondary);
+      border-color: var(--border-control);
     }
   }
 }
@@ -263,10 +349,6 @@ a[target="_blank"]::after {
   justify-content: flex-end;
   gap: 0.5em;
   font-size: 0.8em;
-}
-
-q {
-  color: oklch(80% 10% 240);
 }
 
 blockquote {
@@ -287,7 +369,29 @@ blockquote::before {
   border-radius: 0.1em;
 }
 
-/* File intake: shared by `FileIntake.vue` and pages/files.astro. */
+/* File intake: shared by `FileIntake.vue`, `ToolFallback.astro` and pages/files.astro. */
+
+.file-intake {
+  display: flex;
+  flex-flow: column;
+  gap: 1em;
+  flex: 1 0 0;
+}
+
+.intake-controls {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 0.5em;
+  align-items: center;
+}
+
+.intake-controls input[type="file"] {
+  max-width: 40ch;
+}
+
+.intake-hint {
+  color: var(--fg-secondary);
+}
 
 .drop-area {
   display: grid;
@@ -295,6 +399,7 @@ blockquote::before {
   flex: 1 0 auto;
   min-height: 5em;
   background-color: var(--bg-secondary);
+  border: 1px dashed var(--border-control);
   border-radius: var(--radius-default);
   transition-property: background-color;
   transition-duration: 150ms;
@@ -339,7 +444,7 @@ blockquote::before {
 }
 
 .intake-entry-pending {
-  opacity: 0.7;
+  color: var(--fg-secondary);
 }
 
 .intake-entry-failed {
@@ -384,6 +489,14 @@ blockquote::before {
 .error-message {
   color: var(--fg-error);
   overflow-wrap: anywhere;
+}
+
+.success-message {
+  color: var(--fg-success);
+}
+
+.info-message {
+  color: var(--fg-info);
 }
 
 button[aria-busy="true"] {

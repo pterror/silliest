@@ -1,585 +1,536 @@
 ---
-import Navbar from "../components/Navbar.astro";
+import PageLayout from "../layouts/PageLayout.astro";
+import { TOOLS } from "../lib/site";
+
+const tool = TOOLS.fileUploader;
 ---
 
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <link rel="icon" type="image/png" href="/3c.png" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="generator" content={Astro.generator} />
-    <meta content="file uploader" property="og:site_name" />
-    <meta content="you need a key to use this!" property="og:description" />
-    <link rel="shortcut icon" href="/3c.png" />
-    <title>file uploader</title>
-    <link rel="stylesheet" href="/style.css" />
-    <style is:global>
-      :root {
-        --fg-lightness: 55%;
-        --fg-colorization: 50%;
-        background-color: #ddd;
-      }
-
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --fg-lightness: 70%;
-          --fg-colorization: 40%;
-          background-color: #222;
-        }
-      }
-
-      .page-content {
-        display: flex;
-        flex-flow: column nowrap;
-        gap: 0.5em;
-      }
-
-      input {
-        font-size: 100%;
-      }
-
-      button {
-        font-size: 100%;
-        padding: 0.25em 0.5em;
-      }
-
-      .key-form {
-        display: flex;
-        flex-flow: row wrap;
-        gap: 0.5em;
-        align-items: center;
-      }
-
-      #keyInput {
-        width: 30ch;
-      }
-
-      .selected-files {
-        margin: 0;
-        padding-left: 1.5em;
-      }
-
-      .selected-file-size {
-        opacity: 0.7;
-      }
-
-      .status-success {
-        color: oklch(var(--fg-lightness) var(--fg-colorization) 160);
-      }
-
-      .status-failure {
-        color: oklch(var(--fg-lightness) var(--fg-colorization) 360);
-      }
-
-      .status-info {
-        color: oklch(var(--fg-lightness) var(--fg-colorization) 230);
-      }
-
-      #progressBar {
-        display: flex;
-        height: 0.5em;
-        border-radius: var(--radius-small);
-        overflow: hidden;
-        background-color: var(--bg-secondary);
-
-        &[hidden] {
-          display: none;
-        }
-      }
-
-      #progressBarSuccesses {
-        background-color: oklch(var(--fg-lightness) var(--fg-colorization) 160);
-        transition: width 150ms;
-      }
-
-      #progressBarFailures {
-        background-color: oklch(var(--fg-lightness) var(--fg-colorization) 360);
-        transition: width 150ms;
-      }
-    </style>
-  </head>
-  <body class="fullscreen-body">
-    <Navbar />
-    <div class="page-content">
-      <form id="keyForm" class="key-form">
-        <label for="keyInput">Key</label>
-        <input
-          id="keyInput"
-          type="password"
-          size="1"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="Enter your key"
-        />
-        <button id="showKeyButton" type="button" aria-pressed="false">
-          Show
-        </button>
-        <button id="saveKeyButton" type="submit">Save</button>
-        <button id="removeKeyButton" type="button">Remove</button>
-        <span id="keyStatus" aria-live="polite"></span>
-      </form>
-      <div>
-        <button id="uploadButton">Upload All!</button>
-      </div>
+<PageLayout title={tool.name} description={tool.description}>
+  <div class="page-content">
+    <form id="keyForm" class="key-form">
+      <label for="keyInput">Key</label>
+      <input
+        id="keyInput"
+        type="password"
+        size="1"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Enter your key"
+      />
+      <button id="showKeyButton" type="button" aria-pressed="false">
+        Show
+      </button>
+      <button id="saveKeyButton" type="submit">Save</button>
+      <button id="removeKeyButton" type="button">Remove</button>
+      <span id="keyStatus" aria-live="polite"></span>
+    </form>
+    <div>
+      <button id="uploadButton">Upload All!</button>
+    </div>
+    <label>
+      Choose files to upload
+      <input id="filesInput" type="file" multiple />
+    </label>
+    <div id="statusDisplay"></div>
+    <ul
+      id="failuresDisplay"
+      class="intake-entries hidden"
+      aria-live="polite"
+    ></ul>
+    <ul id="selectedFilesDisplay" class="selected-files hidden"></ul>
+    <div>
+      <button id="copyAllButton">Copy all!</button>
+      <button id="clearButton">Clear</button>
       <label>
-        Choose files to upload
-        <input id="filesInput" type="file" multiple />
+        <input id="includeFileNamesCheckbox" type="checkbox" checked />
+        Include file names in copied URLs
       </label>
-      <div id="statusDisplay"></div>
-      <ul
-        id="failuresDisplay"
-        class="intake-entries hidden"
-        aria-live="polite"
-      ></ul>
-      <ul id="selectedFilesDisplay" class="selected-files hidden"></ul>
-      <div>
-        <button id="copyAllButton">Copy all!</button>
-        <button id="clearButton">Clear</button>
-        <label>
-          <input id="includeFileNamesCheckbox" type="checkbox" checked />
-          Include file names in copied URLs
-        </label>
-      </div>
-      <div
-        id="progressBar"
-        role="progressbar"
-        aria-label="Upload progress"
-        hidden
-      >
-        <div id="progressBarSuccesses"></div>
-        <div id="progressBarFailures"></div>
-      </div>
-      <div id="filesDisplay" class="show-newlines">No files yet!</div>
-      <div id="dropTarget" class="drop-area">
-        Drop files here, or paste files
-      </div>
-      <div id="dropOverlay" class="drop-overlay hidden" aria-hidden="true">
-        Drop to add
-      </div>
-      <script>
-        import { listenForPageIntake } from "../lib/pageIntake";
-        import { getMessageOrToString } from "../lib/error";
-        import { assertOk } from "../lib/http";
-        import { bindActionButton, COPIED_LABEL, copyText } from "../lib/action";
-        import { showUndoNotice } from "../lib/undoNotice";
+    </div>
+    <div
+      id="progressBar"
+      role="progressbar"
+      aria-label="Upload progress"
+      hidden
+    >
+      <div id="progressBarSuccesses"></div>
+      <div id="progressBarFailures"></div>
+    </div>
+    <div id="filesDisplay" class="show-newlines">No files yet!</div>
+    <div id="dropTarget" class="drop-area">
+      Drop files here, or paste files
+    </div>
+    <div id="dropOverlay" class="drop-overlay hidden" aria-hidden="true">
+      Drop to add
+    </div>
+    <script>
+      import { listenForPageIntake } from "../lib/pageIntake";
+      import { getMessageOrToString } from "../lib/error";
+      import { assertOk } from "../lib/http";
+      import { bindActionButton, COPIED_LABEL, copyText } from "../lib/action";
+      import { showUndoNotice } from "../lib/undoNotice";
 
-        interface UploadedFile {
-          readonly name: string;
-          readonly url: string;
+      interface UploadedFile {
+        readonly name: string;
+        readonly url: string;
+      }
+
+      const UPLOADED_FILES_KEY = "files-uploaded";
+
+      function loadUploadedFiles(): UploadedFile[] {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(localStorage.getItem(UPLOADED_FILES_KEY) ?? "[]");
+        } catch {
+          return [];
         }
+        if (!Array.isArray(parsed)) return [];
+        return parsed.filter(
+          (item): item is UploadedFile =>
+            typeof item === "object" &&
+            item !== null &&
+            typeof item.name === "string" &&
+            typeof item.url === "string",
+        );
+      }
 
-        const UPLOADED_FILES_KEY = "files-uploaded";
+      const files: File[] = [];
+      /** Every upload's URL, kept across reloads; this is the only record of them. */
+      const urls: UploadedFile[] = loadUploadedFiles();
 
-        function loadUploadedFiles(): UploadedFile[] {
-          let parsed: unknown;
-          try {
-            parsed = JSON.parse(localStorage.getItem(UPLOADED_FILES_KEY) ?? "[]");
-          } catch {
-            return [];
-          }
-          if (!Array.isArray(parsed)) return [];
-          return parsed.filter(
-            (item): item is UploadedFile =>
-              typeof item === "object" &&
-              item !== null &&
-              typeof item.name === "string" &&
-              typeof item.url === "string",
+      const statusDisplay = document.getElementById(
+        "statusDisplay",
+      ) as HTMLDivElement;
+
+      function makeShowFunction(className: string) {
+        return (message: string) => {
+          statusDisplay.innerText = message;
+          statusDisplay.className = className;
+        };
+      }
+      const showSuccess = makeShowFunction("success-message");
+      const showFailure = makeShowFunction("error-message");
+      const showInfo = makeShowFunction("info-message");
+
+      const selectedFilesDisplay = document.getElementById(
+        "selectedFilesDisplay",
+      ) as HTMLUListElement;
+      const filesDisplay = document.getElementById(
+        "filesDisplay",
+      ) as HTMLDivElement;
+      const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte"];
+      function formatSize(bytes: number) {
+        const exponent = Math.min(
+          Math.floor(Math.log(Math.max(bytes, 1)) / Math.log(1024)),
+          BYTE_UNITS.length - 1,
+        );
+        return new Intl.NumberFormat(undefined, {
+          style: "unit",
+          unit: BYTE_UNITS[exponent] ?? "byte",
+          unitDisplay: "short",
+          maximumFractionDigits: 1,
+        }).format(bytes / 1024 ** exponent);
+      }
+      function updateSelectedFiles() {
+        selectedFilesDisplay.classList.toggle("hidden", !files.length);
+        selectedFilesDisplay.replaceChildren(
+          ...files.map((file) => {
+            const item = document.createElement("li");
+            const size = document.createElement("span");
+            size.className = "faded";
+            size.textContent = ` (${formatSize(file.size)})`;
+            item.append(file.name, size);
+            return item;
+          }),
+        );
+        if (files.length) {
+          showInfo(
+            `${files.length} ${files.length === 1 ? "file" : "files"} selected. Click 'Upload All!' to upload.`,
           );
+        } else {
+          showInfo("Choose, drop or paste files to upload.");
         }
-
-        const files: File[] = [];
-        /** Every upload's URL, kept across reloads; this is the only record of them. */
-        const urls: UploadedFile[] = loadUploadedFiles();
-
-        const statusDisplay = document.getElementById(
-          "statusDisplay",
-        ) as HTMLDivElement;
-
-        function makeShowFunction(className: string) {
-          return (message: string) => {
-            statusDisplay.innerText = message;
-            statusDisplay.className = className;
-          };
-        }
-        const showSuccess = makeShowFunction("status-success");
-        const showFailure = makeShowFunction("status-failure");
-        const showInfo = makeShowFunction("status-info");
-
-        const selectedFilesDisplay = document.getElementById(
-          "selectedFilesDisplay",
-        ) as HTMLUListElement;
-        const filesDisplay = document.getElementById(
-          "filesDisplay",
-        ) as HTMLDivElement;
-        const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte"];
-        function formatSize(bytes: number) {
-          const exponent = Math.min(
-            Math.floor(Math.log(Math.max(bytes, 1)) / Math.log(1024)),
-            BYTE_UNITS.length - 1,
-          );
-          return new Intl.NumberFormat(undefined, {
-            style: "unit",
-            unit: BYTE_UNITS[exponent] ?? "byte",
-            unitDisplay: "short",
-            maximumFractionDigits: 1,
-          }).format(bytes / 1024 ** exponent);
-        }
-        function updateSelectedFiles() {
-          selectedFilesDisplay.classList.toggle("hidden", !files.length);
-          selectedFilesDisplay.replaceChildren(
-            ...files.map((file) => {
-              const item = document.createElement("li");
-              const size = document.createElement("span");
-              size.className = "selected-file-size";
-              size.textContent = ` (${formatSize(file.size)})`;
-              item.append(file.name, size);
-              return item;
-            }),
-          );
-          if (files.length) {
-            showInfo(
-              `${files.length} ${files.length === 1 ? "file" : "files"} selected. Click 'Upload All!' to upload.`,
-            );
-          } else {
-            showInfo("Choose, drop or paste files to upload.");
-          }
-        }
-        function setFiles(newFiles: File[]) {
-          files.splice(0, files.length, ...newFiles);
-          updateSelectedFiles();
-        }
-        setFiles([]);
-        const includeFileNamesCheckbox = document.getElementById(
-          "includeFileNamesCheckbox",
-        ) as HTMLInputElement;
-        const savedIncludeFileNames =
-          (localStorage.getItem("silliest-include-file-names") ?? "true") ===
-          "true";
-        includeFileNamesCheckbox.checked = savedIncludeFileNames;
-        includeFileNamesCheckbox.addEventListener("change", () => {
-          localStorage.setItem(
-            "silliest-include-file-names",
-            includeFileNamesCheckbox.checked.toString(),
-          );
+      }
+      function setFiles(newFiles: File[]) {
+        files.splice(0, files.length, ...newFiles);
+        updateSelectedFiles();
+      }
+      setFiles([]);
+      const includeFileNamesCheckbox = document.getElementById(
+        "includeFileNamesCheckbox",
+      ) as HTMLInputElement;
+      const savedIncludeFileNames =
+        (localStorage.getItem("silliest-include-file-names") ?? "true") ===
+        "true";
+      includeFileNamesCheckbox.checked = savedIncludeFileNames;
+      includeFileNamesCheckbox.addEventListener("change", () => {
+        localStorage.setItem(
+          "silliest-include-file-names",
+          includeFileNamesCheckbox.checked.toString(),
+        );
+      });
+      async function copyUploadedFiles(urls: readonly UploadedFile[]) {
+        if (!urls.length) throw new Error("no URLs to copy yet");
+        const includeFileNames = includeFileNamesCheckbox.checked;
+        await copyText(
+          urls
+            .map(({ name, url }) =>
+              includeFileNames ? `![${name}](${url})` : url,
+            )
+            .join("\n"),
+        );
+      }
+      function bindCopyButton(
+        button: HTMLButtonElement,
+        getUrls: () => readonly UploadedFile[],
+      ) {
+        bindActionButton(button, () => copyUploadedFiles(getUrls()), {
+          doneLabel: COPIED_LABEL,
         });
-        async function copyUploadedFiles(urls: readonly UploadedFile[]) {
-          if (!urls.length) throw new Error("no URLs to copy yet");
-          const includeFileNames = includeFileNamesCheckbox.checked;
-          await copyText(
-            urls
-              .map(({ name, url }) =>
-                includeFileNames ? `![${name}](${url})` : url,
-              )
-              .join("\n"),
-          );
+      }
+      function updateUrlsDisplay() {
+        if (!urls.length) {
+          filesDisplay.innerText = "No URLs yet!";
+          return;
         }
-        function bindCopyButton(
-          button: HTMLButtonElement,
-          getUrls: () => readonly UploadedFile[],
-        ) {
-          bindActionButton(button, () => copyUploadedFiles(getUrls()), {
-            doneLabel: COPIED_LABEL,
-          });
-        }
-        function updateUrlsDisplay() {
-          if (!urls.length) {
-            filesDisplay.innerText = "No URLs yet!";
-            return;
-          }
-          filesDisplay.replaceChildren(
-            ...urls.map((file) => {
-              const row = document.createElement("div");
-              const copyButton = document.createElement("button");
-              copyButton.textContent = "Copy";
-              const link = document.createElement("a");
-              link.href = file.url;
-              link.target = "_blank";
-              link.textContent = file.url;
-              row.append(copyButton, ` ${file.name} `, link);
-              bindCopyButton(copyButton, () => [file]);
-              return row;
-            }),
-          );
-        }
+        filesDisplay.replaceChildren(
+          ...urls.map((file) => {
+            const row = document.createElement("div");
+            const copyButton = document.createElement("button");
+            copyButton.textContent = "Copy";
+            const link = document.createElement("a");
+            link.href = file.url;
+            link.target = "_blank";
+            link.textContent = file.url;
+            row.append(copyButton, ` ${file.name} `, link);
+            bindCopyButton(copyButton, () => [file]);
+            return row;
+          }),
+        );
+      }
+      updateUrlsDisplay();
+      addEventListener("storage", (event) => {
+        if (event.key !== UPLOADED_FILES_KEY) return;
+        urls.splice(0, urls.length, ...loadUploadedFiles());
         updateUrlsDisplay();
-        addEventListener("storage", (event) => {
-          if (event.key !== UPLOADED_FILES_KEY) return;
-          urls.splice(0, urls.length, ...loadUploadedFiles());
-          updateUrlsDisplay();
-        });
-        function onUrlsChanged() {
-          localStorage.setItem(UPLOADED_FILES_KEY, JSON.stringify(urls));
-          updateUrlsDisplay();
-        }
-        function pushUploadedFile(file: UploadedFile) {
-          urls.push(file);
-          onUrlsChanged();
-        }
+      });
+      function onUrlsChanged() {
+        localStorage.setItem(UPLOADED_FILES_KEY, JSON.stringify(urls));
+        updateUrlsDisplay();
+      }
+      function pushUploadedFile(file: UploadedFile) {
+        urls.push(file);
+        onUrlsChanged();
+      }
 
-        const copyAllButton = document.getElementById(
-          "copyAllButton",
-        ) as HTMLButtonElement;
-        bindCopyButton(copyAllButton, () => urls);
+      const copyAllButton = document.getElementById(
+        "copyAllButton",
+      ) as HTMLButtonElement;
+      bindCopyButton(copyAllButton, () => urls);
 
-        const clearButton = document.getElementById(
-          "clearButton",
-        ) as HTMLButtonElement;
-        function clearUrls() {
-          if (!urls.length) return;
-          const cleared = urls.splice(0, urls.length);
-          onUrlsChanged();
-          showUndoNotice({
-            message: `Cleared ${cleared.length} uploaded ${cleared.length === 1 ? "URL" : "URLs"}`,
-            undo: () => {
-              urls.unshift(...cleared);
-              onUrlsChanged();
-            },
-          });
-        }
-        clearButton.addEventListener("click", clearUrls);
-
-        const filesInput = document.getElementById(
-          "filesInput",
-        ) as HTMLInputElement;
-        function onFileInput() {
-          if (filesInput.files?.length) {
-            setFiles(Array.from(filesInput.files));
-          }
-        }
-        filesInput.addEventListener("input", onFileInput);
-
-        const KEY_STORAGE_KEY = "files-key";
-        function getKey() {
-          return localStorage.getItem(KEY_STORAGE_KEY) ?? "";
-        }
-        function hasKey() {
-          return Boolean(getKey());
-        }
-
-        const keyInput = document.getElementById(
-          "keyInput",
-        ) as HTMLInputElement;
-        const keyStatus = document.getElementById("keyStatus") as HTMLSpanElement;
-        const showKeyButton = document.getElementById(
-          "showKeyButton",
-        ) as HTMLButtonElement;
-        const saveKeyButton = document.getElementById(
-          "saveKeyButton",
-        ) as HTMLButtonElement;
-        const removeKeyButton = document.getElementById(
-          "removeKeyButton",
-        ) as HTMLButtonElement;
-        function updateKeyControls() {
-          const saved = getKey();
-          const typed = keyInput.value.trim();
-          saveKeyButton.disabled = !typed || typed === saved;
-          removeKeyButton.disabled = !saved;
-          if (!saved) {
-            keyStatus.textContent = "No key saved. You need one to upload.";
-            keyStatus.className = "status-failure";
-          } else if (typed !== saved) {
-            keyStatus.textContent = "Not saved yet.";
-            keyStatus.className = "status-info";
-          } else {
-            keyStatus.textContent = "Key saved.";
-            keyStatus.className = "status-success";
-          }
-        }
-        function setKey(key: string) {
-          if (key) localStorage.setItem(KEY_STORAGE_KEY, key);
-          else localStorage.removeItem(KEY_STORAGE_KEY);
-          keyInput.value = key;
-          updateKeyControls();
-        }
-        keyInput.value = getKey();
-        updateKeyControls();
-        keyInput.addEventListener("input", updateKeyControls);
-        addEventListener("storage", (event) => {
-          if (event.key === KEY_STORAGE_KEY) updateKeyControls();
-        });
-
-        showKeyButton.addEventListener("click", () => {
-          const show = keyInput.type === "password";
-          keyInput.type = show ? "text" : "password";
-          showKeyButton.textContent = show ? "Hide" : "Show";
-          showKeyButton.setAttribute("aria-pressed", String(show));
-        });
-
-        const keyForm = document.getElementById("keyForm") as HTMLFormElement;
-        keyForm.addEventListener("submit", (event) => {
-          event.preventDefault();
-          const typed = keyInput.value.trim();
-          if (typed) setKey(typed);
-        });
-
-        removeKeyButton.addEventListener("click", () => {
-          const removed = getKey();
-          if (!removed) return;
-          setKey("");
-          showUndoNotice({
-            message: "Removed the saved key",
-            undo: () => setKey(removed),
-          });
-        });
-
-        async function uploadFile(file: File) {
-          const response = await fetch("https://api.sillie.st/files", {
-            method: "PUT",
-            body: file,
-            headers: [["authorization", `Bearer ${getKey()}`]],
-          });
-          await assertOk(response);
-          return { url: await response.text() };
-        }
-
-        const progressBarSuccesses = document.getElementById(
-          "progressBarSuccesses",
-        ) as HTMLDivElement;
-        const progressBar = document.getElementById(
-          "progressBar",
-        ) as HTMLDivElement;
-        const progressBarFailures = document.getElementById(
-          "progressBarFailures",
-        ) as HTMLDivElement;
-
-        function updateProgress({
-          successes,
-          failures,
-          total,
-        }: {
-          successes: number;
-          failures: number;
-          total: number;
-        }) {
-          progressBarSuccesses.style.width = `${(successes / total) * 100}%`;
-          progressBarFailures.style.width = `${(failures / total) * 100}%`;
-          progressBar.setAttribute(
-            "aria-valuenow",
-            String(Math.round(((successes + failures) / total) * 100)),
-          );
-        }
-
-        interface UploadFailure {
-          readonly id: number;
-          readonly name: string;
-          readonly reason: string;
-        }
-        let uploadFailures: readonly UploadFailure[] = [];
-        let nextUploadFailureId = 0;
-        const failuresDisplay = document.getElementById(
-          "failuresDisplay",
-        ) as HTMLUListElement;
-        function setUploadFailures(failures: readonly UploadFailure[]) {
-          uploadFailures = failures;
-          failuresDisplay.classList.toggle("hidden", !failures.length);
-          failuresDisplay.replaceChildren(
-            ...failures.map((failure) => {
-              const item = document.createElement("li");
-              item.className = "intake-entry-failed";
-              const label = document.createElement("span");
-              label.className = "intake-entry-label";
-              label.textContent = failure.name;
-              const reason = document.createElement("span");
-              reason.textContent = `Failed: ${failure.reason}`;
-              const dismissButton = document.createElement("button");
-              dismissButton.className = "transition-bg";
-              dismissButton.setAttribute(
-                "aria-label",
-                `Dismiss ${failure.name}`,
-              );
-              dismissButton.title = "Dismiss";
-              dismissButton.textContent = "×";
-              dismissButton.addEventListener("click", () =>
-                setUploadFailures(
-                  uploadFailures.filter(({ id }) => id !== failure.id),
-                ),
-              );
-              item.append(label, reason, dismissButton);
-              return item;
-            }),
-          );
-        }
-        function addUploadFailure(name: string, reason: string) {
-          setUploadFailures([
-            ...uploadFailures,
-            { id: nextUploadFailureId++, name, reason },
-          ]);
-        }
-
-        async function uploadFiles(files: readonly File[]) {
-          if (!hasKey()) {
-            showFailure("You need a key to use this uploader");
-            return;
-          }
-          if (files.length === 0) {
-            showInfo("Choose or drop files to upload first.");
-            return;
-          }
-          const total = files.length;
-          let successes = 0;
-          let failures = 0;
-          uploadButton.disabled = true;
-          progressBar.hidden = false;
-          updateProgress({ successes, failures, total });
-          const failedFiles: File[] = [];
-          setUploadFailures([]);
-          await Promise.allSettled(
-            files.map((file) =>
-              uploadFile(file)
-                .then(
-                  (result) => {
-                    successes += 1;
-                    pushUploadedFile({ name: file.name, url: result.url });
-                  },
-                  (error: unknown) => {
-                    failures += 1;
-                    failedFiles.push(file);
-                    addUploadFailure(file.name, getMessageOrToString(error));
-                  },
-                )
-                .finally(() => {
-                  updateProgress({ successes, failures, total });
-                  showInfo(
-                    `${successes} succeeded/${failures} failed/${total} total`,
-                  );
-                }),
-            ),
-          );
-          uploadButton.disabled = false;
-          setFiles(failedFiles);
-          if (failures === 0) {
-            showSuccess(`${successes} files uploaded`);
-          } else {
-            showFailure(
-              `${failures} of ${total} uploads failed. Press 'Upload All!' again to retry them.`,
-            );
-          }
-          return { successes, failures, total, failedFiles };
-        }
-
-        const dropTarget = document.getElementById(
-          "dropTarget",
-        ) as HTMLDivElement;
-        const dropOverlay = document.getElementById(
-          "dropOverlay",
-        ) as HTMLDivElement;
-        listenForPageIntake({
-          onFiles: (newFiles) => setFiles([...newFiles]),
-          onDraggingChange: (dragging) => {
-            dropTarget.classList.toggle("dragging", dragging);
-            dropOverlay.classList.toggle("hidden", !dragging);
+      const clearButton = document.getElementById(
+        "clearButton",
+      ) as HTMLButtonElement;
+      function clearUrls() {
+        if (!urls.length) return;
+        const cleared = urls.splice(0, urls.length);
+        onUrlsChanged();
+        showUndoNotice({
+          message: `Cleared ${cleared.length} uploaded ${cleared.length === 1 ? "URL" : "URLs"}`,
+          undo: () => {
+            urls.unshift(...cleared);
+            onUrlsChanged();
           },
         });
+      }
+      clearButton.addEventListener("click", clearUrls);
 
-        async function uploadSelectedFiles() {
-          return await uploadFiles(files);
+      const filesInput = document.getElementById(
+        "filesInput",
+      ) as HTMLInputElement;
+      function onFileInput() {
+        if (filesInput.files?.length) {
+          setFiles(Array.from(filesInput.files));
         }
+      }
+      filesInput.addEventListener("input", onFileInput);
 
-        const uploadButton = document.getElementById(
-          "uploadButton",
-        ) as HTMLButtonElement;
-        uploadButton.addEventListener("click", uploadSelectedFiles);
-      </script>
-    </div>
-  </body>
-</html>
+      const KEY_STORAGE_KEY = "files-key";
+      function getKey() {
+        return localStorage.getItem(KEY_STORAGE_KEY) ?? "";
+      }
+      function hasKey() {
+        return Boolean(getKey());
+      }
+
+      const keyInput = document.getElementById(
+        "keyInput",
+      ) as HTMLInputElement;
+      const keyStatus = document.getElementById("keyStatus") as HTMLSpanElement;
+      const showKeyButton = document.getElementById(
+        "showKeyButton",
+      ) as HTMLButtonElement;
+      const saveKeyButton = document.getElementById(
+        "saveKeyButton",
+      ) as HTMLButtonElement;
+      const removeKeyButton = document.getElementById(
+        "removeKeyButton",
+      ) as HTMLButtonElement;
+      function updateKeyControls() {
+        const saved = getKey();
+        const typed = keyInput.value.trim();
+        saveKeyButton.disabled = !typed || typed === saved;
+        removeKeyButton.disabled = !saved;
+        if (!saved) {
+          keyStatus.textContent = "No key saved. You need one to upload.";
+          keyStatus.className = "error-message";
+        } else if (typed !== saved) {
+          keyStatus.textContent = "Not saved yet.";
+          keyStatus.className = "info-message";
+        } else {
+          keyStatus.textContent = "Key saved.";
+          keyStatus.className = "success-message";
+        }
+      }
+      function setKey(key: string) {
+        if (key) localStorage.setItem(KEY_STORAGE_KEY, key);
+        else localStorage.removeItem(KEY_STORAGE_KEY);
+        keyInput.value = key;
+        updateKeyControls();
+      }
+      keyInput.value = getKey();
+      updateKeyControls();
+      keyInput.addEventListener("input", updateKeyControls);
+      addEventListener("storage", (event) => {
+        if (event.key === KEY_STORAGE_KEY) updateKeyControls();
+      });
+
+      showKeyButton.addEventListener("click", () => {
+        const show = keyInput.type === "password";
+        keyInput.type = show ? "text" : "password";
+        showKeyButton.textContent = show ? "Hide" : "Show";
+        showKeyButton.setAttribute("aria-pressed", String(show));
+      });
+
+      const keyForm = document.getElementById("keyForm") as HTMLFormElement;
+      keyForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const typed = keyInput.value.trim();
+        if (typed) setKey(typed);
+      });
+
+      removeKeyButton.addEventListener("click", () => {
+        const removed = getKey();
+        if (!removed) return;
+        setKey("");
+        showUndoNotice({
+          message: "Removed the saved key",
+          undo: () => setKey(removed),
+        });
+      });
+
+      async function uploadFile(file: File) {
+        const response = await fetch("https://api.sillie.st/files", {
+          method: "PUT",
+          body: file,
+          headers: [["authorization", `Bearer ${getKey()}`]],
+        });
+        await assertOk(response);
+        return { url: await response.text() };
+      }
+
+      const progressBarSuccesses = document.getElementById(
+        "progressBarSuccesses",
+      ) as HTMLDivElement;
+      const progressBar = document.getElementById(
+        "progressBar",
+      ) as HTMLDivElement;
+      const progressBarFailures = document.getElementById(
+        "progressBarFailures",
+      ) as HTMLDivElement;
+
+      function updateProgress({
+        successes,
+        failures,
+        total,
+      }: {
+        successes: number;
+        failures: number;
+        total: number;
+      }) {
+        progressBarSuccesses.style.width = `${(successes / total) * 100}%`;
+        progressBarFailures.style.width = `${(failures / total) * 100}%`;
+        progressBar.setAttribute(
+          "aria-valuenow",
+          String(Math.round(((successes + failures) / total) * 100)),
+        );
+      }
+
+      interface UploadFailure {
+        readonly id: number;
+        readonly name: string;
+        readonly reason: string;
+      }
+      let uploadFailures: readonly UploadFailure[] = [];
+      let nextUploadFailureId = 0;
+      const failuresDisplay = document.getElementById(
+        "failuresDisplay",
+      ) as HTMLUListElement;
+      function setUploadFailures(failures: readonly UploadFailure[]) {
+        uploadFailures = failures;
+        failuresDisplay.classList.toggle("hidden", !failures.length);
+        failuresDisplay.replaceChildren(
+          ...failures.map((failure) => {
+            const item = document.createElement("li");
+            item.className = "intake-entry-failed";
+            const label = document.createElement("span");
+            label.className = "intake-entry-label";
+            label.textContent = failure.name;
+            const reason = document.createElement("span");
+            reason.textContent = `Failed: ${failure.reason}`;
+            const dismissButton = document.createElement("button");
+            dismissButton.className = "transition-bg";
+            dismissButton.setAttribute(
+              "aria-label",
+              `Dismiss ${failure.name}`,
+            );
+            dismissButton.title = "Dismiss";
+            dismissButton.textContent = "×";
+            dismissButton.addEventListener("click", () =>
+              setUploadFailures(
+                uploadFailures.filter(({ id }) => id !== failure.id),
+              ),
+            );
+            item.append(label, reason, dismissButton);
+            return item;
+          }),
+        );
+      }
+      function addUploadFailure(name: string, reason: string) {
+        setUploadFailures([
+          ...uploadFailures,
+          { id: nextUploadFailureId++, name, reason },
+        ]);
+      }
+
+      async function uploadFiles(files: readonly File[]) {
+        if (!hasKey()) {
+          showFailure("You need a key to use this uploader");
+          return;
+        }
+        if (files.length === 0) {
+          showInfo("Choose or drop files to upload first.");
+          return;
+        }
+        const total = files.length;
+        let successes = 0;
+        let failures = 0;
+        uploadButton.disabled = true;
+        progressBar.hidden = false;
+        updateProgress({ successes, failures, total });
+        const failedFiles: File[] = [];
+        setUploadFailures([]);
+        await Promise.allSettled(
+          files.map((file) =>
+            uploadFile(file)
+              .then(
+                (result) => {
+                  successes += 1;
+                  pushUploadedFile({ name: file.name, url: result.url });
+                },
+                (error: unknown) => {
+                  failures += 1;
+                  failedFiles.push(file);
+                  addUploadFailure(file.name, getMessageOrToString(error));
+                },
+              )
+              .finally(() => {
+                updateProgress({ successes, failures, total });
+                showInfo(
+                  `${successes} succeeded/${failures} failed/${total} total`,
+                );
+              }),
+          ),
+        );
+        uploadButton.disabled = false;
+        setFiles(failedFiles);
+        if (failures === 0) {
+          showSuccess(`${successes} files uploaded`);
+        } else {
+          showFailure(
+            `${failures} of ${total} uploads failed. Press 'Upload All!' again to retry them.`,
+          );
+        }
+        return { successes, failures, total, failedFiles };
+      }
+
+      const dropTarget = document.getElementById(
+        "dropTarget",
+      ) as HTMLDivElement;
+      const dropOverlay = document.getElementById(
+        "dropOverlay",
+      ) as HTMLDivElement;
+      listenForPageIntake({
+        onFiles: (newFiles) => setFiles([...newFiles]),
+        onDraggingChange: (dragging) => {
+          dropTarget.classList.toggle("dragging", dragging);
+          dropOverlay.classList.toggle("hidden", !dragging);
+        },
+      });
+
+      async function uploadSelectedFiles() {
+        return await uploadFiles(files);
+      }
+
+      const uploadButton = document.getElementById(
+        "uploadButton",
+      ) as HTMLButtonElement;
+      uploadButton.addEventListener("click", uploadSelectedFiles);
+    </script>
+  </div>
+</PageLayout>
+
+<style>
+  .page-content {
+    display: flex;
+    flex-flow: column nowrap;
+    gap: 0.5em;
+  }
+
+  .key-form {
+    display: flex;
+    flex-flow: row wrap;
+    gap: 0.5em;
+    align-items: center;
+  }
+
+  #keyInput {
+    width: 30ch;
+  }
+
+  .selected-files {
+    margin: 0;
+    padding-left: 1.5em;
+  }
+
+  #progressBar {
+    display: flex;
+    height: 0.5em;
+    border-radius: var(--radius-small);
+    overflow: hidden;
+    background-color: var(--bg-secondary);
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  #progressBarSuccesses {
+    background-color: var(--fg-success);
+    transition: width 150ms;
+  }
+
+  #progressBarFailures {
+    background-color: var(--fg-error);
+    transition: width 150ms;
+  }
+</style>

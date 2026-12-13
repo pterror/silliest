@@ -7,7 +7,7 @@ import type {
 import { chubMarkdownToHtml } from "./chubMarkdown";
 import TabTitle from "../../components/TabTitle.vue";
 import ImagePreview from "../../components/ImagePreview.vue";
-import { clickedImageSource } from "../../lib/html";
+import { vEnlargeImages, type EnlargedImage } from "../../lib/enlargeImages";
 
 const props = defineProps<{
   fileName: string;
@@ -20,7 +20,7 @@ const emit = defineEmits<{
 
 const swipeMessageIndex = ref<number>();
 const swipeIndex = ref<number>();
-const previewImage = ref<string>();
+const previewImage = ref<EnlargedImage>();
 
 const title = computed(
   () =>
@@ -91,10 +91,11 @@ const showOriginalSwipe = () => {
   swipeMessageIndex.value = undefined;
 };
 
-const previewClickedImage = (event: MouseEvent) => {
-  const source = clickedImageSource(event);
-  if (source) previewImage.value = source;
+const showPreview = (image: EnlargedImage) => {
+  previewImage.value = image;
 };
+
+const ROLE_HUES = { user: 240, system: 180, character: 330 };
 </script>
 
 <template>
@@ -117,14 +118,17 @@ const previewClickedImage = (event: MouseEvent) => {
           <div class="chat-tab-message-author">
             <div class="chat-tab-message-author-name">{{ entry.name }}</div>
             <div
-              class="chat-tab-message-author-role"
-              :class="`chat-tab-message-author-role-${
-                entry.is_user
-                  ? 'user'
-                  : entry.is_system
-                  ? 'system'
-                  : 'character'
-              }`"
+              class="chat-tab-message-author-role hued"
+              :style="{
+                '--hue':
+                  ROLE_HUES[
+                    entry.is_user
+                      ? 'user'
+                      : entry.is_system
+                      ? 'system'
+                      : 'character'
+                  ],
+              }"
             >
               {{
                 entry.is_user
@@ -140,8 +144,8 @@ const previewClickedImage = (event: MouseEvent) => {
             </div>
           </div>
           <div
+            v-enlarge-images="showPreview"
             class="chat-tab-message-contents"
-            @click="previewClickedImage"
             v-html="
               cachedMarkdownToHtml(
                 i === swipeMessageIndex
@@ -157,6 +161,7 @@ const previewClickedImage = (event: MouseEvent) => {
             <button
               class="chat-tab-message-swipe-left"
               aria-label="Previous swipe"
+              title="Previous swipe"
               @click="swipeLeft(entry, i)"
             >
               &lt;
@@ -173,6 +178,7 @@ const previewClickedImage = (event: MouseEvent) => {
             <button
               class="chat-tab-message-swipe-right"
               aria-label="Next swipe"
+              title="Next swipe"
               @click="swipeRight(entry, i)"
             >
               &gt;
@@ -191,7 +197,8 @@ const previewClickedImage = (event: MouseEvent) => {
   </div>
   <ImagePreview
     v-if="previewImage"
-    :src="previewImage"
+    :src="previewImage.src"
+    :alt="previewImage.alt"
     @close="previewImage = undefined"
   />
 </template>
@@ -231,21 +238,20 @@ const previewClickedImage = (event: MouseEvent) => {
 .chat-tab-message-author-role {
   font-size: 0.8em;
   font-weight: normal;
-  opacity: 0.8;
-  background-color: var(--bg-secondary);
+  border: 1px solid currentColor;
   border-radius: var(--radius-small);
   padding: 0.1em 0.4em;
 }
 
 .chat-tab-message-message-id {
   font-size: 0.75em;
-  opacity: 0.6;
+  color: var(--fg-secondary);
 }
 
 .chat-tab-message-send-date {
   margin-left: auto;
   font-size: 0.75em;
-  opacity: 0.6;
+  color: var(--fg-secondary);
 }
 
 .chat-tab-message-swipe-info {
@@ -254,30 +260,14 @@ const previewClickedImage = (event: MouseEvent) => {
   justify-content: flex-end;
   gap: 0.5em;
   font-size: 0.8em;
-  opacity: 0.7;
 }
 
-.chat-tab-message-author-role-user {
-  color: oklch(90% 40% 240);
-}
-
-.chat-tab-message-author-role-system {
-  color: oklch(90% 40% 180);
-}
-
-.chat-tab-message-author-role-character {
-  color: oklch(90% 40% 330);
+.chat-tab-message-swipe-counts {
+  color: var(--fg-secondary);
 }
 
 .chat-tab-message-contents :deep(img) {
   max-width: 100%;
-  cursor: pointer;
   border-radius: var(--radius-default);
-}
-
-.chat-tab-message-contents :deep(img:hover) {
-  filter: brightness(0.8);
-  transition-property: filter;
-  transition-duration: 150ms;
 }
 </style>

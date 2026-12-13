@@ -6,6 +6,7 @@ import GalleryItemPreview from "./GalleryItemPreview.vue";
 import GalleryItemFull from "./GalleryItemFull.vue";
 import { markdownToHtml } from "../../lib/markdown";
 import { getMessageOrToString } from "../../lib/error";
+import { pageTitle, TOOLS } from "../../lib/site";
 
 const error = ref<string>();
 
@@ -21,7 +22,7 @@ const gallery = computedAsync(() =>
 );
 
 watchEffect(() => {
-  document.title = gallery.value?.title ?? "gallery";
+  document.title = pageTitle(gallery.value?.title || "Gallery");
 });
 
 const showEditButton = computed(
@@ -58,12 +59,15 @@ const openItem = computed(() =>
         v-html="markdownToHtml(gallery.description, { unsafe: true })"
       ></span>
     </div>
-    <a v-if="showEditButton" class="edit-button" :href="editUrl">🖉 Edit</a>
+    <a v-if="showEditButton" class="edit-button" :href="editUrl">
+      <span aria-hidden="true">🖉</span> Edit
+    </a>
     <div class="gallery-items">
       <GalleryItemPreview
         v-for="(item, i) in gallery.items"
         :key="i"
         :item="item"
+        :fallback-label="`Item ${i + 1}`"
         @open="openIndex = i"
       />
     </div>
@@ -87,7 +91,11 @@ const openItem = computed(() =>
   <div v-else-if="encodedGallery === ''" class="Gallery empty">
     <div>
       <p>This page shows galleries shared as links.</p>
-      <p><a href="/gallery/create">Create a gallery</a> to get a link.</p>
+      <p>
+        Make one with the
+        <a :href="TOOLS.galleryCreator.href">{{ TOOLS.galleryCreator.name }}</a>
+        to get a link.
+      </p>
     </div>
   </div>
   <div v-else class="Gallery loading">
@@ -99,8 +107,7 @@ const openItem = computed(() =>
 .Gallery {
   display: flex;
   flex-flow: column nowrap;
-  width: 100%;
-  height: 100%;
+  flex: 1 0 auto;
 
   &.loading,
   &.empty,
@@ -125,7 +132,6 @@ const openItem = computed(() =>
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 1em;
-  padding: 1em;
 }
 
 .edit-button {
@@ -135,9 +141,8 @@ const openItem = computed(() =>
   top: 10px;
   right: 10px;
   padding: 5px 10px;
-  background-color: var(--bg-secondary);
-  border: none;
+  background-color: var(--bg-secondary-opaque);
+  border: 1px solid var(--border-control);
   border-radius: 5px;
-  cursor: pointer;
 }
 </style>

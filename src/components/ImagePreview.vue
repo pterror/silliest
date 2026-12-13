@@ -4,6 +4,8 @@ import ModalDialog from "./ModalDialog.vue";
 /** A full-size view of one image over the page; mount it with `v-if`. */
 defineProps<{
   src: string;
+  /** The image's text alternative; empty or omitted when it has none. */
+  alt?: string;
 }>();
 const emit = defineEmits<{
   close: [];
@@ -16,7 +18,7 @@ const emit = defineEmits<{
     label="Image preview"
     @close="emit('close')"
   >
-    <img class="image-preview-image" :src="src" alt="" />
+    <img class="image-preview-image" :src="src" :alt="alt ?? ''" />
   </ModalDialog>
 </template>
 

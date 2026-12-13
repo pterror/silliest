@@ -1,5 +1,6 @@
 import type { InjectionKey } from "vue";
 import { regexEscape } from "../../lib/regex";
+import { hashString } from "../../lib/hash";
 import type { UUID } from "../../lib/types";
 
 export type ComfyuiType = string & {
@@ -415,3 +416,7 @@ export function getWidgetType(value: unknown) {
  */
 export const comfyuiAnchorPrefixKey: InjectionKey<string> =
   Symbol("comfyuiAnchorPrefix");
+
+/** A hue in degrees that stands for a slot or widget type wherever it's shown. */
+export const typeHue = (type: string | number): number =>
+  hashString(String(type).toLowerCase()) % 360;

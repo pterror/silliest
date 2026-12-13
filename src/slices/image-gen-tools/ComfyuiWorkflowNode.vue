@@ -11,6 +11,7 @@ import {
   type ComfyuiWorkflowLink,
   type ComfyuiWorkflowNodeData,
   getWidgetType,
+  typeHue,
 } from "./comfyui";
 
 defineProps<{
@@ -36,9 +37,8 @@ const anchorPrefix = inject(comfyuiAnchorPrefixKey, "comfyui");
           <h4>Inputs</h4>
           <div v-for="input in node.inputs" :key="input.name">
             <span
-              :class="`comfyui-workflow-node-type-${String(
-                input.type,
-              ).toLowerCase()}`"
+              class="hued"
+              :style="{ '--hue': typeHue(input.type) }"
               :title="`Type: ${String(input.type)}`"
             >
               {{ input.name }}
@@ -62,10 +62,8 @@ const anchorPrefix = inject(comfyuiAnchorPrefixKey, "comfyui");
           >
             <div v-if="node.inputs.every((i) => i.name !== name)">
               <span
-                class="comfyui-workflow-node-widget-name"
-                :class="`comfyui-workflow-node-type-${getWidgetType(
-                  widget,
-                ).toLowerCase()}`"
+                class="comfyui-workflow-node-widget-name hued"
+                :style="{ '--hue': typeHue(getWidgetType(widget)) }"
                 :title="`Type: ${getWidgetType(widget)}`"
                 >{{ name }}</span
               >
@@ -79,9 +77,8 @@ const anchorPrefix = inject(comfyuiAnchorPrefixKey, "comfyui");
         <template v-for="output in node.outputs" :key="output.name">
           <div>
             <span
-              :class="`comfyui-workflow-node-type-${String(
-                output.type,
-              ).toLowerCase()}`"
+              class="hued"
+              :style="{ '--hue': typeHue(output.type) }"
               :title="`Type: ${String(output.type)}`"
             >
               {{ output.name }}

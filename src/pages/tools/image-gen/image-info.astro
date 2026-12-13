@@ -1,25 +1,14 @@
 ---
-import Navbar from "../../../components/Navbar.astro";
+import PageLayout from "../../../layouts/PageLayout.astro";
+import ToolFallback from "../../../components/ToolFallback.astro";
 import ImageInfoComponent from "../../../slices/image-gen-tools/ImageInfo.vue";
+import { TOOLS } from "../../../lib/site";
+
+const tool = TOOLS.imageMetadataViewer;
 ---
 
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <link rel="icon" type="image/png" href="/3c.png" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="generator" content={Astro.generator} />
-    <meta content="generated image metadata viewer" property="og:site_name" />
-    <meta
-      content="view metadata for generated images"
-      property="og:description"
-    />
-    <link rel="shortcut icon" href="/3c.png" />
-    <title>image info</title>
-    <link rel="stylesheet" href="/style.css" />
-  </head>
-  <body class="fullscreen-body">
-    <Navbar />
-    <ImageInfoComponent client:only />
-  </body>
-</html>
+<PageLayout title={tool.name} description={tool.description}>
+  <ImageInfoComponent client:only>
+    <ToolFallback slot="fallback" intake />
+  </ImageInfoComponent>
+</PageLayout>
