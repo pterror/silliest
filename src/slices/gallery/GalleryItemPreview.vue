@@ -56,9 +56,11 @@ const thumbnailUrl = computed(() => item.thumbnailUrl || item.url);
       </a>
     </div>
   </div>
-  <Teleport v-if="fullscreenViewVisible" to="body">
-    <GalleryItemFull :item="item" @close="fullscreenViewVisible = false" />
-  </Teleport>
+  <GalleryItemFull
+    v-if="fullscreenViewVisible"
+    :item="item"
+    @close="fullscreenViewVisible = false"
+  />
 </template>
 
 <style scoped>

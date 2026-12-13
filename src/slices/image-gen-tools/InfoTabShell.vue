@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, Teleport } from "vue";
+import { ref } from "vue";
 import TabTitle from "../../components/TabTitle.vue";
+import ImagePreview from "../../components/ImagePreview.vue";
 
 defineProps<{
   fileName: string;
@@ -30,14 +31,11 @@ const fullscreenPreviewVisible = ref(false);
     />
     <slot />
   </div>
-  <Teleport v-if="fullscreenPreviewVisible && imageUrl" to="body">
-    <div
-      class="fullscreen-preview transition-bg"
-      @click="fullscreenPreviewVisible = false"
-    >
-      <img :src="imageUrl" @click.stop />
-    </div>
-  </Teleport>
+  <ImagePreview
+    v-if="fullscreenPreviewVisible && imageUrl"
+    :src="imageUrl"
+    @close="fullscreenPreviewVisible = false"
+  />
 </template>
 
 <style scoped>
@@ -46,10 +44,5 @@ const fullscreenPreviewVisible = ref(false);
   margin: 0 auto;
   cursor: pointer;
   border-radius: 0.25em;
-}
-
-.fullscreen-preview:hover:not(:has(> *:hover)) {
-  cursor: pointer;
-  background: var(--bg-darken-darker);
 }
 </style>

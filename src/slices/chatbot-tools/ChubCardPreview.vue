@@ -6,7 +6,7 @@ import {
   type ChubCard,
   type ChubCardFullPath,
 } from "./chub";
-import { computed, inject } from "vue";
+import { computed, inject, ref } from "vue";
 import { useQuery } from "@tanstack/vue-query";
 import { chubQueryOptions } from "./chubQuery";
 import { chubProviderKey } from "./chubProvider";
@@ -21,6 +21,8 @@ import {
   chubAddTopicToUrl,
 } from "./chubHelpers";
 import { formatNumberWithMagnitude } from "../../lib/number";
+import { clickedImageSource } from "../../lib/html";
+import ImagePreview from "../../components/ImagePreview.vue";
 
 const props = defineProps<{
   card: ChubCard;
@@ -65,6 +67,12 @@ const parent = computed(() => {
   if (!parentRaw) return null;
   return parentRaw;
 });
+
+const previewImage = ref<string>();
+const previewClickedImage = (event: MouseEvent) => {
+  const source = clickedImageSource(event);
+  if (source) previewImage.value = source;
+};
 
 const blurred = computed(
   () =>
@@ -165,6 +173,7 @@ const blurred = computed(
     </div>
     <div
       class="chub-card-preview-tagline"
+      @click="previewClickedImage"
       v-html="chubMarkdownToHtml(card.tagline, { unsafe: false })"
     ></div>
     <div class="chub-card-preview-topics">
@@ -221,6 +230,11 @@ const blurred = computed(
         </a>
       </template>
     </div>
+    <ImagePreview
+      v-if="previewImage"
+      :src="previewImage"
+      @close="previewImage = undefined"
+    />
   </div>
 </template>
 
@@ -284,6 +298,10 @@ h2 {
 
 .chub-card-preview-tagline :deep(p) {
   margin: 0;
+}
+
+.chub-card-preview-tagline :deep(img) {
+  cursor: pointer;
 }
 
 .chub-card-preview-topics {

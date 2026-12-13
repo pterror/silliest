@@ -7,8 +7,8 @@ import {
   onMounted,
   onUnmounted,
   ref,
-  Teleport,
   toRaw,
+  useId,
   watchEffect,
 } from "vue";
 import {
@@ -19,6 +19,7 @@ import {
 import { unsafeEntries } from "../../lib/object";
 import { formatError } from "zod";
 import TabTitle from "../../components/TabTitle.vue";
+import ImagePreview from "../../components/ImagePreview.vue";
 
 const props = defineProps<{
   readonly file: File;
@@ -38,7 +39,7 @@ const title = computed(() =>
 /** The user's edits to the processed description; unset means follow the processors. */
 const editedDescription = ref<string | undefined>(undefined);
 const newTag = ref("");
-const processorListVisible = ref(false);
+const processorListId = useId();
 const fullscreenPreviewVisible = ref(false);
 
 const metadata = ref<TavernCard | undefined>(undefined);
@@ -245,10 +246,8 @@ const download = () => {
       </button>
     </div>
     <div>
-      <button @click="processorListVisible = !processorListVisible">
-        ⚙ Processors
-      </button>
-      <div class="processors" :class="{ visible: processorListVisible }">
+      <button :popovertarget="processorListId">⚙ Processors</button>
+      <div :id="processorListId" class="processors" popover>
         <label v-for="processor in ALL_LINE_PROCESSORS" type="checkbox">
           <input
             type="checkbox"
@@ -317,14 +316,11 @@ const download = () => {
       </div>
     </div>
   </div>
-  <Teleport v-if="fullscreenPreviewVisible && imageUrl" to="body">
-    <div
-      class="fullscreen-preview transition-bg"
-      @click="fullscreenPreviewVisible = false"
-    >
-      <img :src="imageUrl" @click.stop />
-    </div>
-  </Teleport>
+  <ImagePreview
+    v-if="fullscreenPreviewVisible && imageUrl"
+    :src="imageUrl"
+    @close="fullscreenPreviewVisible = false"
+  />
 </template>
 
 <style scoped>
@@ -361,16 +357,13 @@ const download = () => {
 }
 
 .processors {
-  position: absolute;
-  display: none;
   flex-flow: column;
   padding: 1em;
   background: var(--bg-secondary-opaque);
   border-radius: 0.5em;
-  margin-top: 0.5em;
 }
 
-.processors.visible {
+.processors:popover-open {
   display: flex;
 }
 
@@ -387,11 +380,6 @@ const download = () => {
   margin: 0 auto;
   cursor: pointer;
   border-radius: 0.25em;
-}
-
-.fullscreen-preview:hover:not(:has(> *:hover)) {
-  cursor: pointer;
-  background: var(--bg-darken-darker);
 }
 
 .new-tag-input {

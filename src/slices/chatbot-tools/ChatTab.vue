@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computedAsync, useEventListener } from "@vueuse/core";
+import { computedAsync } from "@vueuse/core";
 import { computed, ref, watch } from "vue";
 import type {
   SillyTavernChatlog,
@@ -7,6 +7,8 @@ import type {
 } from "./sillytavern";
 import { chubMarkdownToHtml } from "./chubMarkdown";
 import TabTitle from "../../components/TabTitle.vue";
+import ImagePreview from "../../components/ImagePreview.vue";
+import { clickedImageSource } from "../../lib/html";
 
 const props = defineProps<{
   file: File;
@@ -18,7 +20,7 @@ const emit = defineEmits<{
 
 const swipeMessageIndex = ref<number>();
 const swipeIndex = ref<number>();
-const fullscreenPreviewImage = ref<string>();
+const previewImage = ref<string>();
 
 const messages = computedAsync<SillyTavernChatlog | undefined>(() =>
   props.file
@@ -82,10 +84,10 @@ const swipeRight = (entry: SillyTavernChatlogEntry, i: number) => {
   swipeMessageIndex.value = i;
 };
 
-useEventListener("chub-image-click" as never, (event) => {
-  const customEvent = event as CustomEvent<string>;
-  fullscreenPreviewImage.value = customEvent.detail;
-});
+const previewClickedImage = (event: MouseEvent) => {
+  const source = clickedImageSource(event);
+  if (source) previewImage.value = source;
+};
 </script>
 
 <template>
@@ -135,6 +137,7 @@ useEventListener("chub-image-click" as never, (event) => {
           </div>
           <div
             class="chat-tab-message-contents"
+            @click="previewClickedImage"
             v-html="
               cachedMarkdownToHtml(
                 i === swipeMessageIndex
@@ -173,17 +176,11 @@ useEventListener("chub-image-click" as never, (event) => {
       </template>
     </div>
   </div>
-  <div
-    v-if="fullscreenPreviewImage"
-    class="fullscreen-preview transition-bg"
-    @click="fullscreenPreviewImage = undefined"
-  >
-    <img
-      :src="fullscreenPreviewImage"
-      @click.stop
-      class="fullscreen-preview-image"
-    />
-  </div>
+  <ImagePreview
+    v-if="previewImage"
+    :src="previewImage"
+    @close="previewImage = undefined"
+  />
 </template>
 
 <style scoped>
@@ -253,14 +250,11 @@ useEventListener("chub-image-click" as never, (event) => {
 
 .chat-tab-message-contents :deep(img) {
   max-width: 100%;
-}
-
-:deep(img:not(:is(.fullscreen-preview-image))) {
   cursor: pointer;
   border-radius: var(--radius-default);
 }
 
-:deep(img:not(:is(.fullscreen-preview-image))):hover {
+.chat-tab-message-contents :deep(img:hover) {
   filter: brightness(0.8);
   transition-property: filter;
   transition-duration: 150ms;

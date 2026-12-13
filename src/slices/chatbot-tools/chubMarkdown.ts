@@ -47,17 +47,6 @@ function rehypeReplaceChubLinks() {
   };
 }
 
-function rehypeImageLightbox() {
-  return (tree: RehypeRoot) => {
-    visit(tree, "element", (node) => {
-      if (node.tagName === "img") {
-        node.properties.onclick =
-          'const img = event.target; if (img && img.src) { const customEvent = new CustomEvent("chub-image-click", { detail: img.src }); window.dispatchEvent(customEvent); }';
-      }
-    });
-  };
-}
-
 function rehypeReplaceMacros(macros: Record<string, string> | undefined) {
   return (tree: RehypeRoot) => {
     if (!macros || Object.keys(macros).length === 0) return;
@@ -105,7 +94,6 @@ const markdownToHtmlProcessor = () =>
     .use(rehypeSanitizeUserHtml)
     .use(rehypeReplaceChubLinks)
     .use(rehypeParseInlineQuotes)
-    .use(rehypeImageLightbox)
     .use(rehypeStringify, {
       allowDangerousHtml: true,
       allowDangerousCharacters: true,

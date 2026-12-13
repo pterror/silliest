@@ -36,10 +36,6 @@ body > :not(:is(#oneko, .Navbar)) {
   padding: 1em;
 }
 
-body:has(.fullscreen) > :not(:is(.fullscreen, :has(.fullscreen))) {
-  opacity: 0;
-}
-
 h1,
 h2,
 h3,
@@ -55,15 +51,6 @@ summary {
 
 .has-tooltip {
   cursor: help;
-}
-
-.fullscreen {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  overflow: auto;
 }
 
 .transition-bg {
@@ -205,8 +192,21 @@ button:not(:disabled):hover,
   filter: var(--blur-default);
 }
 
-body:has(.fullscreen) {
-  overflow: hidden;
+[popover] {
+  border: none;
+  padding: 0;
+  color: inherit;
+  background: none;
+}
+
+/* Popovers drop down from the button that opened them (their implicit anchor). */
+@supports (position-area: block-end) {
+  [popover] {
+    inset: auto;
+    margin: 0.5em 0 0;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-inline, flip-block;
+  }
 }
 
 .show-newlines {
@@ -222,24 +222,6 @@ a[target="_blank"]::after {
   width: 1em;
   margin-left: 0.2em;
   vertical-align: middle;
-}
-
-.fullscreen-preview {
-  background: var(--bg-darken);
-  position: fixed;
-  width: 100vw;
-  height: 100vh;
-  top: 0;
-  left: 0;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-}
-
-.fullscreen-preview img {
-  max-height: 95vh;
-  max-width: 95vw;
-  border-radius: var(--radius-default);
 }
 
 .Navbar {

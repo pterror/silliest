@@ -3,8 +3,8 @@ import {
   computed,
   provide,
   ref,
-  Teleport,
   toRaw,
+  useId,
   watch,
   watchEffect,
 } from "vue";
@@ -27,6 +27,7 @@ import { narrowingIncludes, unwrapPossibleSingleton } from "../../lib/array";
 import { useQuery, useQueryClient } from "@tanstack/vue-query";
 import { chubQueryOptions } from "./chubQuery";
 import ChubCard from "./ChubCard.vue";
+import ModalDialog from "../../components/ModalDialog.vue";
 import { chubProviderKey } from "./chubProvider";
 import {
   computedSearchParameter,
@@ -61,8 +62,8 @@ provide(chubProviderKey, {
   showWorkshopLink,
 });
 
-const showMoreControls = ref(false);
-const showApiKeyControls = ref(false);
+const moreControlsId = useId();
+const apiKeyControlsId = useId();
 
 const {
   searchParams,
@@ -480,11 +481,11 @@ const copyChubKeySnippet = () => {
       <div class="chub-more-controls-container">
         <button
           class="chub-show-more-controls"
-          @click="showMoreControls = !showMoreControls"
+          :popovertarget="moreControlsId"
         >
           ⚙ More controls
         </button>
-        <div class="chub-more-controls" :class="{ visible: showMoreControls }">
+        <div :id="moreControlsId" class="chub-more-controls" popover>
           <div class="chub-controls">
             <label>
               Username (for chat placeholders)
@@ -699,14 +700,11 @@ const copyChubKeySnippet = () => {
         </div>
         <button
           class="chub-show-api-key-controls"
-          @click="showApiKeyControls = !showApiKeyControls"
+          :popovertarget="apiKeyControlsId"
         >
           🔑️ API key
         </button>
-        <div
-          class="chub-api-key-controls"
-          :class="{ visible: showApiKeyControls }"
-        >
+        <div :id="apiKeyControlsId" class="chub-api-key-controls" popover>
           API Key (⚠️ this is stored in local storage and sent to the API on
           every request)
           <p>This is required to view NSFL content.</p>
@@ -889,17 +887,21 @@ const copyChubKeySnippet = () => {
       </template>
     </div>
   </div>
-  <Teleport v-if="fullscreenCard" to="body">
-    <div class="fullscreen">
-      <ChubCard
-        :card="fullscreenCard"
-        @close="fullscreenCardId = undefined"
-        @openInFullscreen="fullscreenCardId = $event"
-        @searchByAuthor="((fullscreenCardId = undefined), (author = $event))"
-        @addTopic="(addTopic($event), (fullscreenCardId = undefined))"
-      />
-    </div>
-  </Teleport>
+  <ModalDialog
+    v-if="fullscreenCard"
+    class="chub-card-dialog"
+    :label="fullscreenCard.name"
+    :close-button="false"
+    @close="fullscreenCardId = undefined"
+  >
+    <ChubCard
+      :card="fullscreenCard"
+      @close="fullscreenCardId = undefined"
+      @openInFullscreen="fullscreenCardId = $event"
+      @searchByAuthor="((fullscreenCardId = undefined), (author = $event))"
+      @addTopic="(addTopic($event), (fullscreenCardId = undefined))"
+    />
+  </ModalDialog>
 </template>
 
 <style scoped>
@@ -910,8 +912,10 @@ const copyChubKeySnippet = () => {
   height: 100%;
 }
 
-body:has(.fullscreen) .Chub {
-  opacity: 0;
+.chub-card-dialog {
+  width: 100vw;
+  height: 100vh;
+  background-color: var(--bg-primary);
 }
 
 .chub-content {
@@ -1031,24 +1035,16 @@ body:has(.fullscreen) .Chub {
   align-self: flex-start;
 }
 
-.chub-more-controls-container {
-  position: relative;
-}
-
 .chub-more-controls,
 .chub-api-key-controls {
-  position: absolute;
-  display: none;
   flex-flow: column;
   padding: 1em;
   background: var(--bg-secondary-opaque);
   border-radius: 0.5em;
-  margin-top: 0.5em;
-  z-index: 1;
 }
 
-.chub-more-controls.visible,
-.chub-api-key-controls.visible {
+.chub-more-controls:popover-open,
+.chub-api-key-controls:popover-open {
   display: flex;
 }
 </style>

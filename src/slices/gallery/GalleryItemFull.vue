@@ -2,6 +2,7 @@
 import { ref } from "vue";
 import { markdownToHtml } from "../../lib/markdown";
 import type { GalleryItem } from "./types";
+import ModalDialog from "../../components/ModalDialog.vue";
 
 const props = defineProps<{ item: GalleryItem }>();
 const emit = defineEmits<{ close: [] }>();
@@ -12,26 +13,27 @@ const infoHidden = ref(false);
 </script>
 
 <template>
-  <div class="GalleryItemFull" @click="emit('close')">
+  <ModalDialog
+    class="GalleryItemFull"
+    label="Gallery item"
+    @close="emit('close')"
+  >
     <img
       v-if="item.url && (item.type === 'image' || item.type == null)"
       :src="item.url"
       class="media"
-      @click.stop
     />
     <video
       v-else-if="item.url && item.type === 'video'"
       :src="item.url"
       class="media"
       controls
-      @click.stop
     ></video>
     <audio
       v-else-if="item.url && item.type === 'audio'"
       :src="item.url"
       class="media"
       controls
-      @click.stop
     ></audio>
     <div class="gallery-item-full-info" :class="{ hidden: infoHidden }">
       <a
@@ -66,7 +68,9 @@ const infoHidden = ref(false);
     </div>
     <button
       class="toggle-visibility-button"
-      @click.stop="infoHidden = !infoHidden"
+      :aria-pressed="infoHidden"
+      title="Hide info"
+      @click="infoHidden = !infoHidden"
     >
       👁
     </button>
@@ -78,15 +82,11 @@ const infoHidden = ref(false);
     >
       Open Original
     </a>
-    <button class="close-button" @click="emit('close')">&times;</button>
-  </div>
+  </ModalDialog>
 </template>
 
 <style scoped>
 .GalleryItemFull {
-  position: fixed;
-  left: 0;
-  top: 0;
   width: 100vw;
   height: 100vh;
   background-color: var(--bg-secondary-opaque);
@@ -143,21 +143,6 @@ const infoHidden = ref(false);
   top: 10px;
   left: 40px;
   padding: 0.5em 1em;
-}
-
-.close-button {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  background: none;
-  border: none;
-  font-size: 1.5em;
-  border-radius: 50%;
-  cursor: pointer;
-}
-
-.gallery-item-full-info.hidden ~ .close-button {
-  display: none;
 }
 
 .gallery-item-full-author {

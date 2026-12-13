@@ -16,7 +16,7 @@ import {
 } from "./chub";
 import { useQuery } from "@tanstack/vue-query";
 import { chubQueryOptions } from "./chubQuery";
-import { useBrowserLocation, useEventListener, useTimeAgo } from "@vueuse/core";
+import { useBrowserLocation, useTimeAgo } from "@vueuse/core";
 import { chubMarkdownToHtml } from "./chubMarkdown";
 import { chubProviderKey } from "./chubProvider";
 import { downloadFile } from "../../lib/download";
@@ -31,6 +31,8 @@ import { chubAddCardFullPathToUrl, chubAddTopicToUrl } from "./chubHelpers";
 import { formatNumberWithMagnitude } from "../../lib/number";
 import TabGroup from "../../components/TabGroup.vue";
 import TabTitle from "../../components/TabTitle.vue";
+import ImagePreview from "../../components/ImagePreview.vue";
+import { clickedImageSource } from "../../lib/html";
 
 const props = defineProps<{
   card: ChubCard<true>;
@@ -48,7 +50,7 @@ const configQuery = useQuery(chubQueryOptions("chubFetchEntireConfig", []));
 const config = configQuery.data;
 const { username, avatarUrl, blurNsfw, showCustomCss, showWorkshopLink } =
   inject(chubProviderKey)!;
-const fullscreenPreviewImage = ref<string>();
+const previewImage = ref<string>();
 const chatPreview = ref(true);
 const viewRawText = ref(false);
 
@@ -96,16 +98,10 @@ const shouldShowCustomCss = computed(
     showCustomCss.value,
 );
 
-useEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
-    emit("close");
-  }
-});
-
-useEventListener("chub-image-click" as never, (event) => {
-  const customEvent = event as CustomEvent<string>;
-  fullscreenPreviewImage.value = customEvent.detail;
-});
+const previewClickedImage = (event: MouseEvent) => {
+  const source = clickedImageSource(event);
+  if (source) previewImage.value = source;
+};
 
 const macros = computed(() =>
   chatPreview.value
@@ -191,7 +187,7 @@ watchEffect(() => {
         class="transition-bg darken-on-hover"
         :class="{ blurred }"
         alt="Card Image"
-        @click="fullscreenPreviewImage = card.max_res_url"
+        @click="previewImage = card.max_res_url"
       />
     </div>
     <div class="chub-card-content">
@@ -221,7 +217,12 @@ watchEffect(() => {
         >
           Download
         </button>
-        <button class="close-button" @click="emit('close')">
+        <button
+          class="close-button"
+          aria-label="Close"
+          title="Close (Esc)"
+          @click="emit('close')"
+        >
           <svg viewBox="0 0 16 16" height="16" width="16">
             <path
               d="M3 3l10 10M3 13l10-10"
@@ -385,7 +386,7 @@ watchEffect(() => {
         class="chub-card-image-inline transition-bg darken-on-hover"
         :class="{ blurred }"
         alt="Card Image"
-        @click="fullscreenPreviewImage = card.max_res_url"
+        @click="previewImage = card.max_res_url"
       />
       <template v-if="card.tagline">
         <details
@@ -397,6 +398,7 @@ watchEffect(() => {
           <summary>Tagline</summary>
           <p
             class="chub-card-tagline"
+            @click="previewClickedImage"
             v-html="
               chubMarkdownToHtml(card.tagline, {
                 unsafe: shouldShowCustomCss,
@@ -409,6 +411,7 @@ watchEffect(() => {
         <p
           v-else
           class="chub-card-tagline"
+          @click="previewClickedImage"
           v-html="
             chubMarkdownToHtml(card.tagline, {
               unsafe: shouldShowCustomCss,
@@ -430,6 +433,7 @@ watchEffect(() => {
         />
         <div
           class="chub-card-creators-notes tab-contents"
+          @click="previewClickedImage"
           v-html="
             chubMarkdownToHtml(card.description, {
               unsafe: shouldShowCustomCss,
@@ -446,6 +450,7 @@ watchEffect(() => {
         />
         <div
           class="chub-card-description tab-contents"
+          @click="previewClickedImage"
           v-html="
             chubMarkdownToHtml(card.definition.personality, {
               unsafe: shouldShowCustomCss,
@@ -462,6 +467,7 @@ watchEffect(() => {
           />
           <div
             class="chub-card-personality tab-contents"
+            @click="previewClickedImage"
             v-html="
               chubMarkdownToHtml(card.definition.tavern_personality, {
                 unsafe: shouldShowCustomCss,
@@ -479,6 +485,7 @@ watchEffect(() => {
           />
           <div
             class="chub-card-scenario tab-contents"
+            @click="previewClickedImage"
             v-html="
               chubMarkdownToHtml(card.definition.scenario, {
                 unsafe: shouldShowCustomCss,
@@ -509,6 +516,7 @@ watchEffect(() => {
             />
             <div
               class="tab-contents"
+              @click="previewClickedImage"
               v-html="
                 chubMarkdownToHtml(card.definition.first_message, {
                   unsafe: shouldShowCustomCss,
@@ -531,6 +539,7 @@ watchEffect(() => {
               />
               <div
                 class="tab-contents"
+                @click="previewClickedImage"
                 v-html="
                   chubMarkdownToHtml(msg, {
                     unsafe: shouldShowCustomCss,
@@ -586,6 +595,7 @@ watchEffect(() => {
                   </div>
                   <div
                     class="chub-card-message-content"
+                    @click="previewClickedImage"
                     v-html="
                       chubMarkdownToHtml(message.content, {
                         unsafe: shouldShowCustomCss,
@@ -607,6 +617,7 @@ watchEffect(() => {
           />
           <div
             class="chub-card-system-prompt tab-contents"
+            @click="previewClickedImage"
             v-html="
               chubMarkdownToHtml(card.definition.system_prompt, {
                 unsafe: shouldShowCustomCss,
@@ -624,6 +635,7 @@ watchEffect(() => {
           />
           <div
             class="chub-card-system-prompt tab-contents"
+            @click="previewClickedImage"
             v-html="
               chubMarkdownToHtml(card.definition.post_history_instructions, {
                 unsafe: shouldShowCustomCss,
@@ -687,7 +699,7 @@ watchEffect(() => {
               class="transition-bg darken-on-hover"
               :class="{ blurred }"
               alt="Gallery Image"
-              @click="fullscreenPreviewImage = image.primary_image_path"
+              @click="previewImage = image.primary_image_path"
             />
           </div>
         </div>
@@ -779,17 +791,11 @@ watchEffect(() => {
       </TabGroup>
     </div>
   </div>
-  <div
-    v-if="fullscreenPreviewImage"
-    class="fullscreen-preview transition-bg"
-    @click="fullscreenPreviewImage = undefined"
-  >
-    <img
-      :src="fullscreenPreviewImage"
-      @click.stop
-      class="fullscreen-preview-image"
-    />
-  </div>
+  <ImagePreview
+    v-if="previewImage"
+    :src="previewImage"
+    @close="previewImage = undefined"
+  />
 </template>
 
 <style scoped>
@@ -805,14 +811,12 @@ watchEffect(() => {
   flex: 1 0 0;
 }
 
-:deep(img:not(:is(.fullscreen-preview-image, .chub-card-message-avatar))) {
+.ChubCard :deep(img:not(.chub-card-message-avatar, dialog img)) {
   cursor: pointer;
   border-radius: var(--radius-default);
 }
 
-:deep(
-    img:not(:is(.fullscreen-preview-image, .chub-card-message-avatar))
-  ):hover {
+.ChubCard :deep(img:not(.chub-card-message-avatar, dialog img):hover) {
   filter: brightness(0.8);
   transition-property: filter;
   transition-duration: 150ms;
