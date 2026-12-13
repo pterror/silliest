@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { markdownToHtml } from "../../lib/markdown";
 import type { GalleryItem } from "./types";
 import { mediaType } from "./format";
+import { formatDateTime } from "../../lib/dateTime";
 import ModalDialog from "../../components/ModalDialog.vue";
 
 const props = defineProps<{
@@ -93,6 +94,12 @@ const onKeydown = (event: KeyboardEvent) => {
         class="item-subtitle"
         v-html="markdownToHtml(item.subtitle, { unsafe: true })"
       ></h2>
+      <time v-if="item.date" class="item-date" :datetime="item.date">
+        {{ formatDateTime(new Date(item.date)) }}
+      </time>
+      <ul v-if="item.tags?.length" class="item-tags" aria-label="Tags">
+        <li v-for="(tag, i) in item.tags" :key="i">{{ tag }}</li>
+      </ul>
       <span
         v-if="item.description"
         class="item-description show-newlines"
@@ -111,6 +118,9 @@ const onKeydown = (event: KeyboardEvent) => {
       </button>
       <a v-if="item.url" :href="item.url" target="_blank" class="button">
         Open Original
+      </a>
+      <a v-if="item.link" :href="item.link" target="_blank" class="button">
+        Open Link
       </a>
     </div>
     <template v-if="hasPrevious || hasNext">
@@ -172,6 +182,27 @@ const onKeydown = (event: KeyboardEvent) => {
 .item-title,
 .item-subtitle {
   text-align: center;
+}
+
+.item-date {
+  text-align: center;
+  color: var(--fg-secondary);
+}
+
+.item-tags {
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: center;
+  gap: 0.25em;
+  margin: 0.5em 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding: 0.1em 0.4em;
+    border-radius: var(--radius-small);
+    background-color: var(--bg-secondary);
+  }
 }
 
 .item-description {

@@ -3,6 +3,7 @@ import { computed, useId } from "vue";
 import type { GalleryItem } from "./types";
 import { previewMedia } from "./format";
 import { markdownToHtml } from "../../lib/markdown";
+import { formatDateTime } from "../../lib/dateTime";
 
 const props = defineProps<{
   item: GalleryItem;
@@ -59,6 +60,13 @@ const media = computed(() => previewMedia(props.item));
         class="gallery-item-preview-title"
         v-html="markdownToHtml(item.title, { unsafe: true })"
       ></span>
+      <time
+        v-if="item.date"
+        class="gallery-item-preview-date"
+        :datetime="item.date"
+      >
+        {{ formatDateTime(new Date(item.date)) }}
+      </time>
       <a
         v-if="item.authorName || item.authorImage"
         v-bind="item.authorUrl ? { href: item.authorUrl } : {}"
@@ -156,6 +164,12 @@ const media = computed(() => previewMedia(props.item));
 
 .gallery-item-preview-title {
   text-align: center;
+}
+
+.gallery-item-preview-date {
+  text-align: center;
+  font-size: 0.85em;
+  opacity: 0.8;
 }
 
 .gallery-item-preview-author {

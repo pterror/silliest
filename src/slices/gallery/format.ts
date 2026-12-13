@@ -57,3 +57,36 @@ export function previewMedia(item: GalleryItem): GalleryItemPreviewMedia {
     player: { type, src: url },
   };
 }
+
+/** Tags as typed in the editor: separated by commas. */
+export const tagsToText = (tags: readonly string[] | undefined) =>
+  tags?.join(", ") ?? "";
+
+export const tagsFromText = (text: string): string[] => [
+  ...new Set(
+    text
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter((tag) => tag !== ""),
+  ),
+];
+
+const pad = (value: number) => String(value).padStart(2, "0");
+
+/** An ISO date-time as the value of a `datetime-local` input, in the viewer's time zone. */
+export const isoToLocalInput = (iso: string | undefined): string => {
+  if (iso === undefined) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  );
+};
+
+/** A `datetime-local` input's value (in the viewer's time zone) as an ISO date-time; undefined when empty or invalid. */
+export const localInputToIso = (value: string): string | undefined => {
+  if (value === "") return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+};

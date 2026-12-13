@@ -47,7 +47,11 @@ const withNameAndComment = (entry: CharacterBookEntry): CharacterBookEntry => {
   return entry;
 };
 
-/** `card` with the user's choices in `edits` and `description` as its description. */
+/**
+ * `card` with the user's choices in `edits` and `description` as its
+ * description. Everything else, including keys the card types don't list,
+ * is kept as it was.
+ */
 export const editedCard = (
   card: TavernCard,
   edits: DesloppifyEdits,
@@ -57,6 +61,9 @@ export const editedCard = (
   const book = card.data.character_book;
   return {
     ...card,
+    // V2 cards often repeat the V1 fields at the top level for older readers.
+    ...("name" in card && { name: edits.name }),
+    ...("description" in card && { description }),
     data: {
       ...card.data,
       name: edits.name,

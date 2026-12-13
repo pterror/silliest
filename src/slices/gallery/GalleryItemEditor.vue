@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from "vue";
-import { newEmptyGalleryItem, previewMedia } from "./format";
+import {
+  isoToLocalInput,
+  localInputToIso,
+  newEmptyGalleryItem,
+  previewMedia,
+  tagsFromText,
+  tagsToText,
+} from "./format";
 import type { GalleryItem } from "./types";
 
 const props = defineProps<{ modelValue: GalleryItem }>();
@@ -9,6 +16,17 @@ const emit = defineEmits<{ "update:modelValue": [value: GalleryItem] }>();
 const item = ref(newEmptyGalleryItem());
 
 const media = computed(() => previewMedia(item.value));
+
+const inputValue = (event: Event) => (event.target as HTMLInputElement).value;
+
+const onTagsChange = (event: Event) => {
+  const tags = tagsFromText(inputValue(event));
+  item.value.tags = tags.length ? tags : undefined;
+};
+
+const onDateChange = (event: Event) => {
+  item.value.date = localInputToIso(inputValue(event));
+};
 
 watchEffect(() => {
   item.value = props.modelValue;
@@ -61,6 +79,29 @@ watchEffect(() => {
       <label>
         <span>Author URL</span>
         <input type="url" name="author-url" v-model="item.authorUrl" />
+      </label>
+      <label>
+        <span>Link</span>
+        <input type="url" name="link" v-model="item.link" />
+      </label>
+      <label>
+        <span>Tags (comma-separated)</span>
+        <input
+          type="text"
+          name="tags"
+          :value="tagsToText(item.tags)"
+          @change="onTagsChange"
+        />
+      </label>
+      <label>
+        <span>Date</span>
+        <input
+          type="datetime-local"
+          name="date"
+          step="1"
+          :value="isoToLocalInput(item.date)"
+          @change="onDateChange"
+        />
       </label>
       <label>
         <span>Description</span>
