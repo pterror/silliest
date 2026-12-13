@@ -13,8 +13,8 @@ import {
   rehypeParseInlineQuotes,
   rehypeRemoveAutoplay,
   rehypeRemoveInteractiveElements,
-  rehypeRemoveScripts,
   rehypeRemoveStyles,
+  rehypeSanitizeUserHtml,
 } from "../../lib/rehype";
 import {
   remarkResizableImage,
@@ -102,7 +102,7 @@ const markdownToHtmlProcessor = () =>
     } satisfies RemarkRehypeOptions)
     .use(rehypeRaw)
     .use(rehypeRemoveInteractiveElements)
-    .use(rehypeRemoveScripts)
+    .use(rehypeSanitizeUserHtml)
     .use(rehypeReplaceChubLinks)
     .use(rehypeParseInlineQuotes)
     .use(rehypeImageLightbox)

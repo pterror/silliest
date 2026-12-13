@@ -1,30 +1,83 @@
 import type { rehype } from "rehype";
+import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import { visit } from "unist-util-visit";
 
 type RehypeRoot = ReturnType<NonNullable<(typeof rehype)["parser"]>>;
 
-export function rehypeRemoveScripts() {
-  return (tree: RehypeRoot) => {
-    visit(tree, "element", (node, index, parent) => {
-      switch (node.tagName) {
-        case "script": {
-          if (parent && index !== undefined) {
-            parent.children.splice(index, 1);
-          }
-          break;
-        }
-        // It is unavoidable to block tracking pixels without also breaking all images.
-      }
-      delete node.properties.action;
-      delete node.properties.formaction;
-      for (const k in node.properties) {
-        // Remove all event handlers (`on*` attributes)
-        if (k.startsWith("on")) {
-          delete node.properties[k];
-        }
-      }
-    });
-  };
+const mediaAttributes = [
+  "src",
+  "controls",
+  "loop",
+  "muted",
+  "autoPlay",
+  "playsInline",
+  "preload",
+];
+
+/**
+ * Allowlist for HTML from untrusted sources (shared links, character cards).
+ * Starts from GitHub's schema, which has no script, event handlers, frames or
+ * `javascript:` URLs, and adds the presentational markup and CSS that cards
+ * use. Styles are kept here; callers that don't want them remove them after.
+ * Tracking pixels can't be blocked without breaking all images.
+ */
+const userHtmlSchema: typeof defaultSchema = {
+  ...defaultSchema,
+  tagNames: [
+    ...(defaultSchema.tagNames ?? []),
+    "abbr",
+    "audio",
+    "big",
+    "center",
+    "figcaption",
+    "figure",
+    "font",
+    "link",
+    "mark",
+    "picture",
+    "small",
+    "source",
+    "style",
+    "u",
+    "video",
+  ],
+  attributes: {
+    ...defaultSchema.attributes,
+    "*": [
+      ...(defaultSchema.attributes?.["*"] ?? []),
+      "className",
+      "style",
+      "bgColor",
+    ],
+    img: [
+      ...(defaultSchema.attributes?.img ?? []),
+      "srcSet",
+      "sizes",
+      "loading",
+      "decoding",
+    ],
+    font: ["face"],
+    video: [...mediaAttributes, "poster"],
+    audio: mediaAttributes,
+    source: ["src", "srcSet", "sizes", "type", "media"],
+    link: [["rel", "stylesheet"], "href"],
+  },
+  required: {
+    ...defaultSchema.required,
+    link: { rel: "stylesheet" },
+  },
+  protocols: {
+    ...defaultSchema.protocols,
+    src: ["http", "https", "data"],
+    srcSet: ["http", "https", "data"],
+    poster: ["http", "https", "data"],
+  },
+  /** Removed with their contents, which aren't meant to be displayed. */
+  strip: ["script", "iframe", "object", "embed", "noscript", "template"],
+};
+
+export function rehypeSanitizeUserHtml() {
+  return rehypeSanitize(userHtmlSchema);
 }
 
 export function rehypeRemoveStyles() {

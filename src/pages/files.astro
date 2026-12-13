@@ -116,18 +116,6 @@ import Navbar from "../components/Navbar.astro";
         const files: File[] = [];
         const urls: UploadedFile[] = [];
 
-        const htmlEscapeMap: Record<string, string> = {
-          "&": "&amp;",
-          "<": "&lt;",
-          ">": "&gt;",
-        };
-        function escapeHTML(url: string) {
-          return url.replace(
-            /[&<>]/g,
-            (match) => htmlEscapeMap[match as keyof typeof htmlEscapeMap]!,
-          );
-        }
-
         const statusDisplay = document.getElementById(
           "statusDisplay",
         ) as HTMLDivElement;
@@ -184,26 +172,27 @@ import Navbar from "../components/Navbar.astro";
           );
           showSuccess(`Copied ${urls.length} URL(s) to clipboard!`);
         }
-        function copyUploadedFile(file: UploadedFile) {
-          copyUploadedFiles([file]);
-        }
-        declare global {
-          interface Window {
-            copyUploadedFile: (file: UploadedFile) => void;
-          }
-        }
-        window.copyUploadedFile = copyUploadedFile; // make globally accessible for button onclick
         function updateUrlsDisplay() {
           if (!urls.length) {
             filesDisplay.innerText = "No URLs yet!";
             return;
           }
-          filesDisplay.innerHTML = urls
-            .map(
-              ({ name, url }) =>
-                `<button onclick="copyUploadedFile({ name: '${name}', url: '${url}' })">Copy</button> ${escapeHTML(name)} <a href="${url}" target="_blank">${escapeHTML(url)}</a>`,
-            )
-            .join("<br>");
+          filesDisplay.replaceChildren(
+            ...urls.map((file) => {
+              const row = document.createElement("div");
+              const copyButton = document.createElement("button");
+              copyButton.textContent = "Copy";
+              copyButton.addEventListener("click", () =>
+                copyUploadedFiles([file]),
+              );
+              const link = document.createElement("a");
+              link.href = file.url;
+              link.target = "_blank";
+              link.textContent = file.url;
+              row.append(copyButton, ` ${file.name} `, link);
+              return row;
+            }),
+          );
         }
         updateUrlsDisplay();
         function pushUploadedFile(file: UploadedFile) {

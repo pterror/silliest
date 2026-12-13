@@ -9,7 +9,7 @@ import remarkRehype, {
 } from "remark-rehype";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
-import { rehypeRemoveScripts } from "./rehype";
+import { rehypeSanitizeUserHtml } from "./rehype";
 import rehypeRaw from "rehype-raw";
 import { visit } from "unist-util-visit";
 import type { remark } from "remark";
@@ -26,7 +26,7 @@ const markdownToHtmlProcessor = unified()
   .use(remarkGfm)
   .use(remarkResizableImage)
   .use(remarkRehype)
-  .use(rehypeRemoveScripts)
+  .use(rehypeSanitizeUserHtml)
   .use(rehypeStringify);
 
 const markdownToHtmlUnsafeProcessor = unified()
@@ -36,7 +36,7 @@ const markdownToHtmlUnsafeProcessor = unified()
   .use(remarkResizableImage)
   .use(remarkRehype, { allowDangerousHtml: true } satisfies RemarkRehypeOptions)
   .use(rehypeRaw)
-  .use(rehypeRemoveScripts)
+  .use(rehypeSanitizeUserHtml)
   .use(rehypeStringify, {
     allowDangerousHtml: true,
     allowDangerousCharacters: true,
