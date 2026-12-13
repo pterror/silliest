@@ -39,6 +39,18 @@ const characters = computed(() => {
   }));
 });
 
+/**
+ * Outer fields left out of the settings table: shown elsewhere in the tab
+ * (Comment, Description, Source) or the same for every NovelAI image.
+ */
+const FIELDS_NOT_IN_SETTINGS = new Set([
+  "Comment",
+  "Description",
+  "Source",
+  "Software",
+  "Title",
+]);
+
 const settings = computed(() => {
   const p = parameters.value;
   const rows: [string, unknown][] = [
@@ -55,7 +67,9 @@ const settings = computed(() => {
         ? `${p.width}×${p.height}`
         : undefined,
     ],
-    ["Generation time (s)", props.metadata.fields["Generation time"]],
+    ...Object.entries(props.metadata.fields).filter(
+      ([name]) => !FIELDS_NOT_IN_SETTINGS.has(name),
+    ),
   ];
   return rows.filter(
     (row): row is [string, string | number | boolean] =>

@@ -1,8 +1,8 @@
 import exifr from "exifr";
-import { decode } from "fast-png";
 import { fileType } from "../../lib/filetype";
 import { parseComfyuiFields, type ComfyuiMetadata } from "./comfyui";
 import { parseNovelaiFields, type NovelaiMetadata } from "./novelai";
+import { readPngText, readWebpPngText } from "./pngText";
 import { readStealthText } from "./stealth";
 
 export type ImageMetadata =
@@ -94,33 +94,32 @@ const readJpegMetadata = async (
 };
 
 /**
- * Text metadata takes precedence. Stealth bits are only checked in formats
- * that can carry them losslessly; JPEG compression destroys them.
+ * Text fields take precedence over stealth bits. Only lossless formats are
+ * checked for stealth bits; JPEG compression destroys them.
  */
+const readLosslessMetadata = async (
+  file: File,
+  fields: Record<string, string>,
+): Promise<ImageMetadata> =>
+  classifyFields(fields) ??
+  (await readStealthMetadata(file)) ?? {
+    type: "none",
+    value:
+      Object.keys(fields).length === 0
+        ? "No metadata found."
+        : `Text chunks are not in a recognized format:\n${JSON.stringify(fields, null, 2)}`,
+  };
+
 export const extractMetadata = async (file: File): Promise<ImageMetadata> => {
   const buffer = await file.arrayBuffer();
-  const [, mimetype] = fileType(new Uint8Array(buffer)) ?? [];
+  const bytes = new Uint8Array(buffer);
+  const [, mimetype] = fileType(bytes) ?? [];
   switch (mimetype) {
     case "image/png": {
-      const fields = decode(buffer).text;
-      return (
-        classifyFields(fields) ??
-        (await readStealthMetadata(file)) ?? {
-          type: "none",
-          value:
-            Object.keys(fields).length === 0
-              ? "No metadata found."
-              : `Text chunks are not in a recognized format:\n${JSON.stringify(fields, null, 2)}`,
-        }
-      );
+      return readLosslessMetadata(file, readPngText(bytes));
     }
     case "image/webp": {
-      return (
-        (await readStealthMetadata(file)) ?? {
-          type: "none",
-          value: "No metadata found.",
-        }
-      );
+      return readLosslessMetadata(file, readWebpPngText(bytes));
     }
     case "image/jpeg": {
       return (
