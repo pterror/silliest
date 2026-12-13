@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CopyButton from "../../components/CopyButton.vue";
 import { computed, provide, useId } from "vue";
 import {
   extractIpAdapterName,
@@ -51,10 +52,6 @@ const negativePrompt = computed(() =>
   extractPromptContent(props.metadata.nodes, props.metadata.links, "negative"),
 );
 
-const copy = (text: string) => {
-  navigator.clipboard.writeText(text);
-};
-
 const typeColors = computed(() => {
   const allTypes = new Set([
     "text",
@@ -92,26 +89,26 @@ const typeColors = computed(() => {
       <div class="comfyui-info-prompts tab-contents">
         <h3>Model</h3>
         <div v-if="model" class="buttons">
-          <button @click="copy(model)">Copy</button>
+          <CopyButton :text="model" />
         </div>
         <span v-if="model">{{ model }}</span>
         <span v-else>No model found.</span>
         <template v-if="ipadapter">
           <h3>IP-Adapter</h3>
           <div class="buttons">
-            <button @click="copy(ipadapter)">Copy</button>
+            <CopyButton :text="ipadapter" />
           </div>
           <span>{{ ipadapter }}</span>
         </template>
         <h3>Positive Prompt</h3>
         <div v-if="positivePrompt" class="buttons">
-          <button @click="copy(positivePrompt)">Copy</button>
+          <CopyButton :text="positivePrompt" />
         </div>
         <span v-if="positivePrompt">{{ positivePrompt }}</span>
         <span v-else>No positive prompt found.</span>
         <h3>Negative Prompt</h3>
         <div v-if="negativePrompt" class="buttons">
-          <button @click="copy(negativePrompt)">Copy</button>
+          <CopyButton :text="negativePrompt" />
         </div>
         <span v-if="negativePrompt">{{ negativePrompt }}</span>
         <span v-else>No negative prompt found.</span>
@@ -148,7 +145,7 @@ const typeColors = computed(() => {
       <TabTitle label="Prompt (raw)" />
       <div class="comfyui-info-prompt-raw tab-contents">
         <div class="buttons">
-          <button @click="copy(metadata.promptJson)">Copy</button>
+          <CopyButton :text="metadata.promptJson" />
         </div>
         <pre>{{ metadata.promptJson }}</pre>
       </div>
@@ -156,7 +153,7 @@ const typeColors = computed(() => {
         <TabTitle label="Workflow (raw)" />
         <div class="comfyui-info-workflow-raw tab-contents">
           <div class="buttons">
-            <button @click="copy(metadata.workflowJson)">Copy</button>
+            <CopyButton :text="metadata.workflowJson" />
           </div>
           <pre>{{ metadata.workflowJson }}</pre>
         </div>

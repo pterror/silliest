@@ -19,6 +19,8 @@
 
 html {
   height: 100%;
+  /* Reserved so hiding the scrollbar under a modal doesn't shift the page. */
+  scrollbar-gutter: stable;
   display: flex;
   flex-flow: column;
   background-color: var(--bg-primary);
@@ -346,4 +348,19 @@ blockquote::before {
 
 .intake-entry-failed button {
   margin-left: auto;
+}
+
+/* Async state: shared by `ActionButton.vue`, `QueryState.vue` and pages/files.astro. */
+
+.error-message {
+  color: var(--fg-error);
+  overflow-wrap: anywhere;
+}
+
+button[aria-busy="true"] {
+  cursor: progress;
+}
+
+button[aria-busy="true"]::after {
+  content: "…";
 }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CopyButton from "../../components/CopyButton.vue";
 import InfoTabShell from "./InfoTabShell.vue";
 
 defineProps<{
@@ -10,10 +11,6 @@ defineProps<{
 const emit = defineEmits<{
   close: [];
 }>();
-
-const copy = (text: string) => {
-  navigator.clipboard.writeText(text);
-};
 </script>
 
 <template>
@@ -25,7 +22,7 @@ const copy = (text: string) => {
   >
     <h3>Metadata</h3>
     <div class="button-row">
-      <button @click="copy(metadata)">Copy Metadata</button>
+      <CopyButton :text="metadata">Copy Metadata</CopyButton>
     </div>
     <p class="metadata">{{ metadata }}</p>
   </InfoTabShell>

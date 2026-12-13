@@ -1,6 +1,7 @@
 import type { ChubCard } from "./chub";
 import { chubCardToTavernCard } from "./chubHelpers";
 import { decode, encode } from "fast-png";
+import { assertOk } from "../../lib/http";
 import type { TavernCardV2 } from "./types";
 
 export async function chubCardToTavernCardFile(
@@ -8,7 +9,7 @@ export async function chubCardToTavernCardFile(
   tavernCard?: TavernCardV2,
 ): Promise<File> {
   tavernCard ??= chubCardToTavernCard(card);
-  const imageResponse = await fetch(card.max_res_url);
+  const imageResponse = await assertOk(await fetch(card.max_res_url));
   const image = await imageResponse.arrayBuffer();
   const data = decode(image);
   data.text.chara = btoa(

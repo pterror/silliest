@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { computedAsync } from "@vueuse/core";
 import { computed, ref, watch } from "vue";
 import type {
   SillyTavernChatlog,
@@ -11,7 +10,8 @@ import ImagePreview from "../../components/ImagePreview.vue";
 import { clickedImageSource } from "../../lib/html";
 
 const props = defineProps<{
-  file: File;
+  fileName: string;
+  messages: SillyTavernChatlog;
   defaultChecked: boolean;
 }>();
 const emit = defineEmits<{
@@ -22,23 +22,16 @@ const swipeMessageIndex = ref<number>();
 const swipeIndex = ref<number>();
 const previewImage = ref<string>();
 
-const messages = computedAsync<SillyTavernChatlog | undefined>(() =>
-  props.file
-    .text()
-    .then((text) => text.split("\n").map((line) => JSON.parse(line)))
-    .catch(() => undefined),
-);
-
 const title = computed(
   () =>
-    messages.value?.find((entry) => !entry.is_user && !entry.is_system)?.name ??
-    props.file.name.replace(/[.]jsonl$/, ""),
+    props.messages.find((entry) => !entry.is_user && !entry.is_system)?.name ??
+    props.fileName.replace(/[.]jsonl$/, ""),
 );
 
 const markdownCache = new Map<string, string>();
 
 watch(
-  () => props.file,
+  () => props.messages,
   () => {
     swipeIndex.value = undefined;
     swipeMessageIndex.value = undefined;
@@ -97,10 +90,7 @@ const previewClickedImage = (event: MouseEvent) => {
     closable
     @close="emit('close')"
   />
-  <div v-if="!messages" class="ChatTabContents tab-contents">
-    Could not read metadata from this file.
-  </div>
-  <div v-else class="ChatTabContents tab-contents">
+  <div class="ChatTabContents tab-contents">
     <div class="chat-tab-messages">
       <template
         v-for="(entry, i) in messages.slice(

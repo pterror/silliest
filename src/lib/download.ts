@@ -1,4 +1,5 @@
 import { parse as parseContentDisposition } from "content-disposition-header";
+import { assertOk } from "./http";
 
 /** Initiate a download for the specified url. */
 export function download(url: string, filename = url.replace(/^.+[/]/, "")) {
@@ -27,7 +28,7 @@ export async function downloadExternalLinkWithoutContentDisposition(
   url: string,
   filename?: string,
 ) {
-  const response = await fetch(url);
+  const response = await assertOk(await fetch(url));
   const body = await response.blob();
   const filenameHeader = response.headers.get("filename");
   const disposition = filenameHeader

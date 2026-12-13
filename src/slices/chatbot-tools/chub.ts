@@ -1,3 +1,4 @@
+import { assertOk } from "../../lib/http";
 import type { JsonString } from "../../lib/json";
 import { filterOutUndefined } from "../../lib/object";
 import type { UUID } from "../../lib/types";
@@ -7,15 +8,17 @@ const CHUB_PAGE_SIZE = 40;
 const BASE_URL = "https://gateway.chub.ai";
 const API_URL = `${BASE_URL}/api`;
 
-function chubFetch(input: RequestInfo, init?: RequestInit) {
+/** Rejects on non-OK responses (see {@link assertOk}). */
+async function chubFetch(input: RequestInfo, init?: RequestInit) {
   const apiKey = localStorage.getItem("chub-api-key");
-  return fetch(input, {
+  const response = await fetch(input, {
     ...init,
     headers: {
       ...init?.headers,
       ...(apiKey && { samwise: apiKey }),
     },
   });
+  return assertOk(response);
 }
 
 export const CHUB_TAGS_WITH_ICONS = [
@@ -1351,9 +1354,6 @@ export async function chubPostRating(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ rating, comment, parentId }),
   });
-  if (!response.ok) {
-    throw new Error("Failed to post rating");
-  }
   return await response.json();
 }
 
@@ -1439,9 +1439,6 @@ export async function chubFetchAuthenticationToken(): Promise<string> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({}),
   });
-  if (!response.ok) {
-    throw new Error("Failed to fetch authentication token");
-  }
   const data: ChubAuthenticationTokenResponse = await response.json();
   if (data.status !== "success") {
     throw new Error(`Failed to fetch authentication token: ${data.error}`);
@@ -1477,8 +1474,5 @@ export async function chubLogin(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(request),
   });
-  if (!response.ok) {
-    throw new Error("Failed to login");
-  }
   return await response.json();
 }

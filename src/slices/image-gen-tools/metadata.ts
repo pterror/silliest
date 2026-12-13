@@ -110,6 +110,7 @@ const readLosslessMetadata = async (
         : `Text chunks are not in a recognized format:\n${JSON.stringify(fields, null, 2)}`,
   };
 
+/** Throws for files it can't read, including unsupported file types. */
 export const extractMetadata = async (file: File): Promise<ImageMetadata> => {
   const buffer = await file.arrayBuffer();
   const bytes = new Uint8Array(buffer);
@@ -130,10 +131,9 @@ export const extractMetadata = async (file: File): Promise<ImageMetadata> => {
       );
     }
     default: {
-      return {
-        type: "none",
-        value: `Unsupported file type: ${mimetype ?? "unknown"}`,
-      };
+      throw new Error(
+        `unsupported file type (${mimetype ?? "unknown"}); expected PNG, WebP or JPEG`,
+      );
     }
   }
 };

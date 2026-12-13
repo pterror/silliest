@@ -23,6 +23,7 @@ import {
 import { formatNumberWithMagnitude } from "../../lib/number";
 import { clickedImageSource } from "../../lib/html";
 import ImagePreview from "../../components/ImagePreview.vue";
+import ActionButton from "../../components/ActionButton.vue";
 
 const props = defineProps<{
   card: ChubCard;
@@ -73,6 +74,13 @@ const previewClickedImage = (event: MouseEvent) => {
   const source = clickedImageSource(event);
   if (source) previewImage.value = source;
 };
+
+const downloadCard = async () =>
+  downloadFile(
+    await chubCardToTavernCardFile(
+      await chubGetCardByFullPath(props.card.fullPath, { full: true }),
+    ),
+  );
 
 const blurred = computed(
   () =>
@@ -129,16 +137,14 @@ const blurred = computed(
         >
           Chub
         </a>
-        <button
+        <ActionButton
           class="chub-card-preview-download-button"
-          @click="
-            chubGetCardByFullPath(card.fullPath, { full: true })
-              .then(chubCardToTavernCardFile)
-              .then(downloadFile)
-          "
+          aria-label="Download"
+          title="Download"
+          :action="downloadCard"
         >
           ⤓
-        </button>
+        </ActionButton>
       </div>
       <div>
         by

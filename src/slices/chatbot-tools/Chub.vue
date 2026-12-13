@@ -15,7 +15,6 @@ import {
   CHUB_SORT_NAMES,
   CHUB_SORT_NAME_TO_TYPE,
   chubGetCardsByQuery,
-  type ChubCard as ChubCardType,
   type ChubCardFullPath,
   type ChubCardId,
   type ChubCardQuery,
@@ -24,10 +23,16 @@ import {
 import { useLocalStorage } from "@vueuse/core";
 import ChubCardPreview from "./ChubCardPreview.vue";
 import { narrowingIncludes, unwrapPossibleSingleton } from "../../lib/array";
-import { useQuery, useQueryClient } from "@tanstack/vue-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/vue-query";
 import { chubQueryOptions } from "./chubQuery";
 import ChubCard from "./ChubCard.vue";
 import ModalDialog from "../../components/ModalDialog.vue";
+import QueryState from "../../components/QueryState.vue";
+import CopyButton from "../../components/CopyButton.vue";
 import { chubProviderKey } from "./chubProvider";
 import {
   computedSearchParameter,
@@ -279,22 +284,11 @@ const fullscreenCardQuery = useQuery({
   queryFn: ({ queryKey: [, id] }) =>
     id != null ? chubGetCard(id, { full: true }) : null,
 });
-const fullscreenCard = ref(fullscreenCardQuery.data.value);
-
-watchEffect(() => {
-  if (
-    fullscreenCardId.value != null &&
-    fullscreenCardQuery.data.value == null
-  ) {
-    // The data is just loading.
-    return;
-  }
-  fullscreenCard.value = fullscreenCardQuery.data.value;
-});
 
 const title = computed(() => {
-  if (fullscreenCard.value?.name) {
-    return `${fullscreenCard.value.name} | chub`;
+  const cardName = fullscreenCardQuery.data.value?.name;
+  if (fullscreenCardId.value != null && cardName) {
+    return `${cardName} | chub`;
   }
   if (query.value.type === "search") {
     const authorString = author.value ? ` by ${author.value}` : "";
@@ -311,14 +305,11 @@ watchEffect(() => {
   document.title = title.value;
 });
 
-const cardsQuery = useQuery(chubQueryOptions("chubGetCardsByQuery", [query]));
-// Avoid loading by keeping the previous data
-const cards = ref<readonly ChubCardType[]>();
-watchEffect(() => {
-  if (cardsQuery.data.value != null) {
-    cards.value = cardsQuery.data.value.nodes;
-  }
-});
+const cardsQuery = useQuery(
+  chubQueryOptions("chubGetCardsByQuery", [query], {
+    placeholderData: keepPreviousData,
+  }),
+);
 
 // For shadow nsfw detection
 const withoutNsfwQuery = computed((): ChubCardQuery => {
@@ -414,19 +405,12 @@ const removeExcludedTopic = (topic: string) => {
   excludedTopics.value = [...excludedTopics.value];
 };
 
-const copyChubKeySnippet = () => {
-  navigator.clipboard.writeText(
-    `navigator.clipboard.writeText(localStorage.getItem('URQL_TOKEN'))`,
-  );
-};
+const CHUB_KEY_SNIPPET = `navigator.clipboard.writeText(localStorage.getItem('URQL_TOKEN'))`;
 </script>
 
 <template>
   <div class="Chub">
-    <div v-if="!cards" class="chub-content loading">
-      <span>Loading...</span>
-    </div>
-    <div class="chub-content" v-else>
+    <div class="chub-content">
       <label class="chub-search">
         Search
         <input
@@ -453,7 +437,7 @@ const copyChubKeySnippet = () => {
               "
             />
           </span>
-          <button @click="cursor = cardsQuery.data.value.cursor ?? ''">
+          <button @click="cursor = cardsQuery.data.value?.cursor ?? ''">
             &rsaquo;
           </button>
           <button @click="delete searchParams.cursor">
@@ -628,75 +612,6 @@ const copyChubKeySnippet = () => {
               Require alternate greetings
             </label>
           </div>
-          <div class="chub-sort-by">
-            <label>
-              <input type="checkbox" v-model="asc" />
-              Sort ascending
-            </label>
-            <label>
-              <input
-                class="invisible-radio"
-                type="radio"
-                name="chub-sort-type"
-                value="timeline"
-                :checked="isTimeline"
-                @change="isTimeline = true"
-              />
-              Timeline
-            </label>
-            <label v-for="sortName in CHUB_SORT_NAMES.slice(1)" :key="sortName">
-              <input
-                class="invisible-radio"
-                type="radio"
-                name="chub-sort-type"
-                :value="CHUB_SORT_NAME_TO_TYPE[sortName]"
-                :checked="sort === CHUB_SORT_NAME_TO_TYPE[sortName]"
-                @change="
-                  ((isTimeline = false),
-                  (sort = CHUB_SORT_NAME_TO_TYPE[sortName]))
-                "
-              />
-              {{ sortName }}
-            </label>
-          </div>
-          <div class="chub-topics">
-            <label>Tags</label>
-            <div v-for="topic in topics" class="chub-topic">
-              <span>
-                {{ topic }}
-              </span>
-              <button @click="removeTopic(topic)">&times;</button>
-            </div>
-            <div class="chub-add-topic">
-              <input
-                v-model="newTopic"
-                @keyup.enter="addNewTopic"
-                placeholder="Add topic"
-                :size="1"
-                class="chub-topic-input"
-              />
-              <button @click="addNewTopic">+</button>
-            </div>
-          </div>
-          <div class="chub-excluded-topics">
-            <label>Tags to exclude</label>
-            <div v-for="topic in excludedTopics" class="chub-topic">
-              <span>
-                {{ topic }}
-              </span>
-              <button @click="removeExcludedTopic(topic)">&times;</button>
-            </div>
-            <div class="chub-add-excluded-topic">
-              <input
-                v-model="newExcludedTopic"
-                @keyup.enter="addNewExcludedTopic"
-                placeholder="Add topic"
-                :size="1"
-                class="chub-topic-input"
-              />
-              <button @click="addNewExcludedTopic">+</button>
-            </div>
-          </div>
         </div>
         <button
           class="chub-show-api-key-controls"
@@ -739,10 +654,10 @@ const copyChubKeySnippet = () => {
             <li>
               Paste the following code and press Enter:
               <pre>
-                  <code>navigator.clipboard.writeText(localStorage.getItem('URQL_TOKEN'))</code>
+                  <code>{{ CHUB_KEY_SNIPPET }}</code>
                 </pre
               >
-              <button @click="copyChubKeySnippet">Copy</button>
+              <CopyButton :text="CHUB_KEY_SNIPPET" />
               This will copy the code to your clipboard. Then paste it at
               <a href="https://chub.ai/">chub.ai</a> to get your API key, which
               is a long string of letters and numbers.
@@ -824,29 +739,34 @@ const copyChubKeySnippet = () => {
           <button @click="addNewExcludedTopic">+</button>
         </div>
       </div>
-      <div v-if="cards.length === 0" class="chub-no-results">
-        <span>No cards found! Try using different search filters.</span>
-      </div>
-      <div v-else class="chub-cards">
-        <ChubCardPreview
-          v-for="card in cards"
-          :key="card.id"
-          :card="card"
-          :isHiddenInNsfw="
-            cardsQueryWithoutNsfw.data.value?.nodes.every(
-              (c) => c.id !== card.id,
-            ) ?? false
-          "
-          :isHiddenInNsfl="
-            cardsQueryWithoutNsfl.data.value?.nodes.every(
-              (c) => c.id !== card.id,
-            ) ?? false
-          "
-          @openInFullscreen="fullscreenCardId = $event"
-          @addTopic="addTopic"
-          @searchByAuthor="author = $event"
-        />
-      </div>
+      <QueryState
+        v-slot="{ data: cards }"
+        :query="cardsQuery"
+      >
+        <div v-if="cards.nodes.length === 0" class="chub-no-results">
+          <span>No cards found! Try using different search filters.</span>
+        </div>
+        <div v-else class="chub-cards">
+          <ChubCardPreview
+            v-for="card in cards.nodes"
+            :key="card.id"
+            :card="card"
+            :isHiddenInNsfw="
+              cardsQueryWithoutNsfw.data.value?.nodes.every(
+                (c) => c.id !== card.id,
+              ) ?? false
+            "
+            :isHiddenInNsfl="
+              cardsQueryWithoutNsfl.data.value?.nodes.every(
+                (c) => c.id !== card.id,
+              ) ?? false
+            "
+            @openInFullscreen="fullscreenCardId = $event"
+            @addTopic="addTopic"
+            @searchByAuthor="author = $event"
+          />
+        </div>
+      </QueryState>
     </div>
     <div class="chub-page-controls buttons">
       <template v-if="'cursor' in searchParams">
@@ -861,7 +781,7 @@ const copyChubKeySnippet = () => {
             "
           />
         </span>
-        <button @click="cursor = cardsQuery.data.value.cursor ?? ''">
+        <button @click="cursor = cardsQuery.data.value?.cursor ?? ''">
           &rsaquo;
         </button>
         <button @click="delete searchParams.cursor">
@@ -888,19 +808,27 @@ const copyChubKeySnippet = () => {
     </div>
   </div>
   <ModalDialog
-    v-if="fullscreenCard"
+    v-if="fullscreenCardId != null"
     class="chub-card-dialog"
-    :label="fullscreenCard.name"
-    :close-button="false"
+    :label="fullscreenCardQuery.data.value?.name ?? 'Card'"
+    :close-button="!fullscreenCardQuery.data.value"
     @close="fullscreenCardId = undefined"
   >
-    <ChubCard
-      :card="fullscreenCard"
-      @close="fullscreenCardId = undefined"
-      @openInFullscreen="fullscreenCardId = $event"
-      @searchByAuthor="((fullscreenCardId = undefined), (author = $event))"
-      @addTopic="(addTopic($event), (fullscreenCardId = undefined))"
-    />
+    <QueryState
+      v-slot="{ data: card }"
+      class="chub-card-dialog-state"
+      :query="fullscreenCardQuery"
+    >
+      <ChubCard
+        v-if="card"
+        :key="card.id"
+        :card="card"
+        @close="fullscreenCardId = undefined"
+        @openInFullscreen="fullscreenCardId = $event"
+        @searchByAuthor="((fullscreenCardId = undefined), (author = $event))"
+        @addTopic="(addTopic($event), (fullscreenCardId = undefined))"
+      />
+    </QueryState>
   </ModalDialog>
 </template>
 
@@ -918,16 +846,24 @@ const copyChubKeySnippet = () => {
   background-color: var(--bg-primary);
 }
 
+/* Covers the dialog's box so that clicks on it don't close the dialog. */
+.chub-card-dialog-state {
+  height: 100%;
+  display: flex;
+  flex-flow: column;
+  justify-content: center;
+}
+
+.chub-card-dialog-state > :deep(.query-state-data) {
+  height: 100%;
+}
+
 .chub-content {
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   gap: 0.5em;
   overflow: auto;
-}
-
-.loading {
-  font-size: 1.5em;
 }
 
 .chub-no-results {

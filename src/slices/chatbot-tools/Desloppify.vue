@@ -6,17 +6,23 @@ import FileIntake from "../../components/FileIntake.vue";
 import { fetchFile, useFileIntake } from "../../components/fileIntake";
 import { chubGetCardByFullPath, type ChubCardFullPath } from "./chub";
 import { chubCardToTavernCardFile } from "./chubPngHelpers";
+import { readTavernCardPng } from "./characterCardPng";
+import type { DecodedPng } from "fast-png";
+import type { TavernCard } from "./types";
 
 /** `id` keys the tab, since added files can share a name. */
-const files = ref<{ id: number; file: File }[]>([]);
+const files = ref<
+  { id: number; file: File; png: DecodedPng; card: TavernCard }[]
+>([]);
 let nextId = 0;
 /** The newest file's tab is selected; closing tabs leaves the selection alone. */
 const lastAddedId = ref<number>();
 
 const intake = useFileIntake({
-  addFile: (file) => {
+  addFile: async (file) => {
+    const { png, card } = await readTavernCardPng(file);
     lastAddedId.value = nextId;
-    files.value.push({ id: nextId++, file });
+    files.value.push({ id: nextId++, file, png, card });
   },
   resolveUrl: async (url) => {
     const chubOrCharhubMatch = url.match(
@@ -44,6 +50,8 @@ const intake = useFileIntake({
         v-for="(entry, i) in files"
         :key="entry.id"
         :file="entry.file"
+        :png="entry.png"
+        :card="entry.card"
         :default-checked="entry.id === lastAddedId"
         @close="files.splice(i, 1)"
       />

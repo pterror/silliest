@@ -10,6 +10,7 @@ import { computedAsync } from "@vueuse/core";
 import GalleryItemEditor from "./GalleryItemEditor.vue";
 import TabGroup from "../../components/TabGroup.vue";
 import TabTitle from "../../components/TabTitle.vue";
+import { getMessageOrToString } from "../../lib/error";
 import type { GalleryItem } from "./types";
 
 const gallery = ref(newEmptyGallery());
@@ -39,15 +40,32 @@ const addItem = () => {
   itemToSelect.value = item;
 };
 
-void parseGalleryFromBase64(location.hash.slice(1)).then(
-  (newGallery) => {
-    gallery.value = newGallery;
-    itemToSelect.value = newGallery.items[0];
+const initialHash = location.hash.slice(1);
+const loadError = ref<string>();
+/**
+ * The URL hash mirrors the gallery, except while a link that failed to load
+ * is still untouched: overwriting it would destroy the content it holds.
+ */
+const hashSyncEnabled = ref(initialHash === "");
+
+if (initialHash !== "") {
+  void parseGalleryFromBase64(initialHash).then(
+    (newGallery) => {
+      gallery.value = newGallery;
+      itemToSelect.value = newGallery.items[0];
+    },
+    (error: unknown) => {
+      loadError.value = getMessageOrToString(error);
+    },
+  );
+}
+
+watch(
+  gallery,
+  () => {
+    hashSyncEnabled.value = true;
   },
-  (error) => {
-    console.error(error);
-    // Suppress parse failure.
-  }
+  { deep: true },
 );
 
 const isUrlDirty = ref(false);
@@ -76,7 +94,7 @@ async function goToGalleryPage() {
 }
 
 watchEffect(() => {
-  if (location.hash !== `#${hash.value}`) {
+  if (hashSyncEnabled.value && location.hash !== `#${hash.value}`) {
     history.replaceState(null, "", `#${hash.value}`);
   }
 });
@@ -100,6 +118,10 @@ watchEffect(() => {
         Checkpoint
       </button>
     </div>
+    <p v-if="loadError && !hashSyncEnabled" class="error-message" role="alert">
+      Couldn't read the gallery in this link: {{ loadError }}. The link is
+      left unchanged until you start editing, which begins a new gallery.
+    </p>
     <div class="content">
       <div class="metadata-editor boxed">
         <label>

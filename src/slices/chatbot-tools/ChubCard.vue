@@ -1,18 +1,19 @@
 <script setup lang="ts">
-import { computed, inject, ref, useTemplateRef, watchEffect } from "vue";
+import {
+  computed,
+  inject,
+  reactive,
+  ref,
+  useTemplateRef,
+  watchEffect,
+} from "vue";
 import {
   CHUB_TAGS_TO_HIDE,
-  chubListGalleryImages,
-  chubGetRatings,
   chubGetTavernCardAtCommit,
-  chubListCommits,
-  chubListForks,
   type ChubCard,
   type ChubCardFullPath,
   type ChubCardId,
   type ChubCommit,
-  type ChubGalleryImage,
-  type ChubRatingsResponse,
 } from "./chub";
 import { useQuery } from "@tanstack/vue-query";
 import { chubQueryOptions } from "./chubQuery";
@@ -32,6 +33,8 @@ import { formatNumberWithMagnitude } from "../../lib/number";
 import TabGroup from "../../components/TabGroup.vue";
 import TabTitle from "../../components/TabTitle.vue";
 import ImagePreview from "../../components/ImagePreview.vue";
+import ActionButton from "../../components/ActionButton.vue";
+import QueryState from "../../components/QueryState.vue";
 import { clickedImageSource } from "../../lib/html";
 
 const props = defineProps<{
@@ -116,35 +119,50 @@ const exampleDialogs = computed(() =>
   parseExampleMessages(props.card.definition.example_dialogs),
 );
 
-const comments = ref<ChubRatingsResponse>();
-const loadComments = async () => {
-  if (comments.value) return;
-  comments.value = await chubGetRatings(props.card.id);
-};
+const cardId = computed(() => props.card.id);
 
-const gallery = ref<readonly ChubGalleryImage[]>();
-const loadGallery = async () => {
-  if (gallery.value) return;
-  gallery.value = await chubListGalleryImages(props.card.id);
-};
+/** Hashes of the tabs opened so far; each lazy tab loads once first opened. */
+const openedTabs = reactive(new Set<string>());
+const openedTab = (tab: string) => computed(() => openedTabs.has(tab));
 
-const forks = ref<readonly ChubCard[] | null>();
-const loadForks = async () => {
-  if (forks.value) return;
-  forks.value = await chubListForks(props.card.id);
-};
+const commentsQuery = useQuery(
+  chubQueryOptions("chubGetRatings", [cardId], {
+    enabled: openedTab("chub-card-comments"),
+  }),
+);
+const galleryQuery = useQuery(
+  chubQueryOptions("chubListGalleryImages", [cardId], {
+    enabled: openedTab("chub-card-gallery"),
+  }),
+);
+const forksQuery = useQuery(
+  chubQueryOptions("chubListForks", [cardId], {
+    enabled: openedTab("chub-card-forks"),
+  }),
+);
+const versionsQuery = useQuery(
+  chubQueryOptions("chubListCommits", [cardId], {
+    enabled: openedTab("chub-card-versions"),
+  }),
+);
 
-const versions = ref<readonly ChubCommit[] | null>();
-const loadVersions = async () => {
-  if (versions.value) return;
-  versions.value = await chubListCommits(props.card.id);
-};
+const downloadVersionPng = async (version: ChubCommit) =>
+  downloadFile(
+    await chubCardToTavernCardFile(
+      props.card,
+      await chubGetTavernCardAtCommit(props.card.id, version.id),
+    ),
+  );
 
-const newFile = (
-  fileBits: BlobPart[],
-  fileName: string,
-  options?: FilePropertyBag,
-) => new File(fileBits, fileName, options);
+const downloadVersionJson = async (version: ChubCommit) => {
+  const tavernCard = await chubGetTavernCardAtCommit(props.card.id, version.id);
+  const stem = props.card.fullPath.replace(/.+[/]/, "");
+  downloadFile(
+    new File([JSON.stringify(tavernCard)], `main_${stem}_spec_v2.json`, {
+      type: "application/json",
+    }),
+  );
+};
 
 const location = useBrowserLocation();
 
@@ -158,24 +176,7 @@ const hash = computed({
 });
 
 watchEffect(() => {
-  switch (hash.value) {
-    case "chub-card-comments": {
-      loadComments();
-      break;
-    }
-    case "chub-card-gallery": {
-      loadGallery();
-      break;
-    }
-    case "chub-card-forks": {
-      loadForks();
-      break;
-    }
-    case "chub-card-versions": {
-      loadVersions();
-      break;
-    }
-  }
+  openedTabs.add(hash.value);
 });
 </script>
 
@@ -211,12 +212,12 @@ watchEffect(() => {
         >
           Open on Chub
         </a>
-        <button
+        <ActionButton
           class="chub-card-download-button"
-          @click="chubCardToTavernCardFile(card).then(downloadFile)"
+          :action="async () => downloadFile(await chubCardToTavernCardFile(card))"
         >
           Download
-        </button>
+        </ActionButton>
         <button
           class="close-button"
           aria-label="Close"
@@ -650,16 +651,14 @@ watchEffect(() => {
           :selected="hash === 'chub-card-comments'"
           @change="hash = 'chub-card-comments'"
         />
-        <div class="tab-contents">
+        <QueryState
+          v-slot="{ data: comments }"
+          class="tab-contents"
+          :query="commentsQuery"
+        >
           <div
-            v-if="!comments"
-            class="chub-card-loading-comments chub-card-loading"
-          >
-            Loading...
-          </div>
-          <div
+            v-if="!comments?.ratings.length"
             class="chub-card-no-comments chub-card-no-results"
-            v-else-if="comments?.ratings.length === 0"
           >
             No comments yet.
           </div>
@@ -672,21 +671,19 @@ watchEffect(() => {
               />
             </template>
           </div>
-        </div>
+        </QueryState>
         <TabTitle
           label="Gallery"
           :selected="hash === 'chub-card-gallery'"
           @change="hash = 'chub-card-gallery'"
         />
-        <div class="tab-contents">
+        <QueryState
+          v-slot="{ data: gallery }"
+          class="tab-contents"
+          :query="galleryQuery"
+        >
           <div
-            v-if="!gallery"
-            class="chub-card-gallery-loading chub-card-loading"
-          >
-            Loading...
-          </div>
-          <div
-            v-else-if="gallery.length === 0"
+            v-if="!gallery?.length"
             class="chub-card-no-gallery chub-card-no-results"
           >
             No images found.
@@ -702,19 +699,20 @@ watchEffect(() => {
               @click="previewImage = image.primary_image_path"
             />
           </div>
-        </div>
+        </QueryState>
         <template v-if="card.forksCount > 0">
           <TabTitle
             :label="`Forks (${card.forksCount})`"
             :selected="hash === 'chub-card-forks'"
             @change="hash = 'chub-card-forks'"
           />
-          <div class="tab-contents">
-            <div v-if="!forks" class="chub-card-forks-loading chub-card-loading">
-              Loading...
-            </div>
+          <QueryState
+            v-slot="{ data: forks }"
+            class="tab-contents"
+            :query="forksQuery"
+          >
             <div
-              v-else-if="forks.length === 0"
+              v-if="!forks?.length"
               class="chub-card-no-forks chub-card-no-results"
             >
               No public forks.
@@ -724,7 +722,6 @@ watchEffect(() => {
                 v-for="fork in forks"
                 :key="fork.id"
                 :card="fork"
-                @close="emit('close')"
                 @openInFullscreen="emit('openInFullscreen', fork.fullPath)"
                 @searchByAuthor="
                   emit('searchByAuthor', fork.fullPath.replace(/[/][\s\S]+/, ''))
@@ -732,19 +729,23 @@ watchEffect(() => {
                 @addTopic="(topic) => emit('addTopic', topic)"
               />
             </div>
-          </div>
+          </QueryState>
         </template>
         <TabTitle
           label="Versions"
           :selected="hash === 'chub-card-versions'"
           @change="hash = 'chub-card-versions'"
         />
-        <div class="tab-contents">
+        <QueryState
+          v-slot="{ data: versions }"
+          class="tab-contents"
+          :query="versionsQuery"
+        >
           <div
-            v-if="!versions"
-            class="chub-card-loading-versions chub-card-loading"
+            v-if="!versions?.length"
+            class="chub-card-no-versions chub-card-no-results"
           >
-            Loading...
+            No versions found.
           </div>
           <div v-else class="chub-card-versions">
             <div
@@ -754,39 +755,15 @@ watchEffect(() => {
             >
               <div>{{ version.short_id }}</div>
               <div>{{ new Date(version.created_at).toLocaleString() }}</div>
-              <button
-                @click="
-                  chubGetTavernCardAtCommit(card.id, version.id)
-                    .then((tavernCard) =>
-                      chubCardToTavernCardFile(card, tavernCard),
-                    )
-                    .then(downloadFile)
-                "
-              >
+              <ActionButton :action="() => downloadVersionPng(version)">
                 PNG
-              </button>
-              <button
-                @click="
-                  chubGetTavernCardAtCommit(card.id, version.id).then(
-                    (tavernCard) =>
-                      downloadFile(
-                        newFile(
-                          [JSON.stringify(tavernCard)],
-                          `main_${card.fullPath.replace(
-                            /.+[/]/,
-                            '',
-                          )}_spec_v2.json`,
-                          { type: 'application/json' },
-                        ),
-                      ),
-                  )
-                "
-              >
+              </ActionButton>
+              <ActionButton :action="() => downloadVersionJson(version)">
                 JSON
-              </button>
+              </ActionButton>
             </div>
           </div>
-        </div>
+        </QueryState>
         <div class="chub-card-tab-bar-spacer"></div>
       </TabGroup>
     </div>
@@ -1018,7 +995,6 @@ watchEffect(() => {
   color: oklch(80% 30% 20);
 }
 
-.chub-card-loading,
 .chub-card-no-results {
   place-items: center;
   font-size: 1.25em;

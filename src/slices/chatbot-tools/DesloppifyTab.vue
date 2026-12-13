@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { decode, encode } from "fast-png";
-import { TavernCard } from "./types";
-import { computedAsync } from "@vueuse/core";
+import { encode, type DecodedPng } from "fast-png";
+import type { TavernCard } from "./types";
 import {
   computed,
   onMounted,
@@ -9,7 +8,6 @@ import {
   ref,
   toRaw,
   useId,
-  watchEffect,
 } from "vue";
 import {
   ALL_LINE_PROCESSORS,
@@ -17,12 +15,13 @@ import {
   desloppify,
 } from "./desloppify";
 import { unsafeEntries } from "../../lib/object";
-import { formatError } from "zod";
 import TabTitle from "../../components/TabTitle.vue";
 import ImagePreview from "../../components/ImagePreview.vue";
 
 const props = defineProps<{
   readonly file: File;
+  readonly png: DecodedPng;
+  readonly card: TavernCard;
   readonly defaultChecked: boolean;
 }>();
 const emit = defineEmits<{
@@ -42,9 +41,12 @@ const newTag = ref("");
 const processorListId = useId();
 const fullscreenPreviewVisible = ref(false);
 
-const metadata = ref<TavernCard | undefined>(undefined);
-const tags = ref<string[]>([]);
-const name = ref("");
+const tags = ref<string[]>(
+  "data" in props.card ? [...props.card.data.tags] : [],
+);
+const name = ref(
+  "data" in props.card ? props.card.data.name : props.card.name,
+);
 
 const cannotSubmitTag = computed(
   () =>
@@ -72,85 +74,25 @@ onUnmounted(() => {
   URL.revokeObjectURL(imageUrl.value);
 });
 
-const png = computedAsync(() =>
-  props.file
-    .arrayBuffer()
-    .then((buffer) => decode(buffer))
-    .catch((error) => {
-      console.error(
-        `Could not decode PNG file '${props.file.name}'`,
-        "Error:",
-        error,
-      );
-    }),
-);
-
 const lineProcessors = ref(structuredClone(DEFAULT_LINE_PROCESSORS));
 
-const setMetadata = (value: TavernCard) => {
-  metadata.value = value;
-  tags.value = "data" in value ? [...value.data.tags] : [];
-  name.value = "data" in value ? value.data.name : value.name;
-};
-
-watchEffect(() => {
-  try {
-    const text = png.value?.text;
-    if (!text) return;
-    const metadataV2Text = text["chara"];
-    if (!metadataV2Text) return;
-    // https://github.com/kwaroran/character-card-spec-v3/blob/main/SPEC_V3.md
-    // const metadataV3Text = png.text["ccv3"];
-    const rawPayload: unknown = JSON.parse(
-      new TextDecoder().decode(Uint8Array.fromBase64(metadataV2Text)),
-    );
-    const metadata = TavernCard.safeParse(rawPayload);
-    if (metadata.success) {
-      setMetadata(metadata.data);
-      return;
-    }
-    console.error(
-      `Could not read metadata of card '${props.file.name}'`,
-      "Errors:",
-      formatError(metadata.error)._errors,
-      metadata.error,
-      "Value:",
-      rawPayload,
-    );
-  } catch (error) {
-    console.error(
-      `Could not read metadata of card '${props.file.name}'`,
-      "Error:",
-      error,
-    );
-  }
-});
-
 const chubUrl = computed(() => {
-  if (!metadata.value || !("data" in metadata.value)) return;
+  if (!("data" in props.card)) return;
   const path =
-    metadata.value.data.extensions.chub?.full_path ??
-    metadata.value.data.extensions.chub?.id;
+    props.card.data.extensions.chub?.full_path ??
+    props.card.data.extensions.chub?.id;
   if (path == null) return;
   return `https://chub.ai/characters/${path}`;
 });
 
 const currentDescription = computed(() =>
-  !metadata.value
-    ? undefined
-    : "data" in metadata.value
-    ? metadata.value.data.description
-    : metadata.value.description,
+  "data" in props.card ? props.card.data.description : props.card.description,
 );
 
 const newDescription = computed(() => {
-  const name =
-    metadata.value && "data" in metadata.value
-      ? metadata.value.data.name
-      : metadata.value?.name;
-  if (currentDescription.value == null) return;
+  const name = "data" in props.card ? props.card.data.name : props.card.name;
   return desloppify(currentDescription.value, {
-    ...(name !== undefined ? { name } : {}),
+    name,
     lineProcessors: unsafeEntries(lineProcessors.value).flatMap(([k, v]) =>
       v ? [k] : [],
     ),
@@ -172,9 +114,8 @@ const openInNewTab = (url: string) => {
 };
 
 const download = () => {
-  if (!png.value || !metadata.value) return;
-  const newPngValue = structuredClone(toRaw(png.value));
-  const newMetadata = structuredClone(toRaw(metadata.value));
+  const newPngValue = structuredClone(toRaw(props.png));
+  const newMetadata = structuredClone(toRaw(props.card));
   const description = outputDescription.value;
   if ("data" in newMetadata) {
     newMetadata.data.tags = tags.value;
@@ -228,10 +169,7 @@ const download = () => {
     closable
     @close="emit('close')"
   />
-  <div v-if="!metadata" class="tab-contents">
-    Could not read metadata from this file.
-  </div>
-  <div v-else class="tab-contents">
+  <div class="tab-contents">
     <img
       v-if="imageUrl"
       class="image transition-bg darken-on-hover"

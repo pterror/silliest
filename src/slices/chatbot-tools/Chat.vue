@@ -5,22 +5,37 @@ import TabGroup from "../../components/TabGroup.vue";
 import FileIntake from "../../components/FileIntake.vue";
 import { fetchFile, useFileIntake } from "../../components/fileIntake";
 import { useComputedSearchParams } from "../../lib/composables/vueUse.ts";
+import {
+  parseSillyTavernChatlog,
+  type SillyTavernChatlog,
+} from "./sillytavern";
 
 /** `id` keys the tab, since added files can share a name. */
-type ChatFile = { id: number; file: File; url?: string };
+type ChatFile = {
+  id: number;
+  name: string;
+  messages: SillyTavernChatlog;
+  url?: string;
+};
 
 const files = ref<ChatFile[]>([]);
 let nextId = 0;
 /** The newest file's tab is selected; closing tabs leaves the selection alone. */
 const lastAddedId = ref<number>();
-const addFile = (file: File, url?: string) => {
+
+const readChat = async (file: File) => ({
+  name: file.name,
+  messages: parseSillyTavernChatlog(await file.text()),
+});
+
+const addChat = (chat: Omit<ChatFile, "id">) => {
   lastAddedId.value = nextId;
-  files.value.push(
-    url === undefined ? { id: nextId++, file } : { id: nextId++, file, url },
-  );
+  files.value.push({ id: nextId++, ...chat });
 };
 
-const intake = useFileIntake({ addFile: (file) => addFile(file) });
+const intake = useFileIntake({
+  addFile: async (file) => addChat(await readChat(file)),
+});
 
 const {
   params: { "file[]": filesUrls },
@@ -43,15 +58,17 @@ watch(
       if (files.value.some((entry) => entry.url === url)) continue;
       intake.track(
         url,
-        fetchFile(url, controller.signal).then((file) => {
-          if (
-            !controller.signal.aborted &&
-            filesUrls.value.includes(url) &&
-            !files.value.some((entry) => entry.url === url)
-          ) {
-            addFile(file, url);
-          }
-        }),
+        fetchFile(url, controller.signal)
+          .then(readChat)
+          .then((chat) => {
+            if (
+              !controller.signal.aborted &&
+              filesUrls.value.includes(url) &&
+              !files.value.some((entry) => entry.url === url)
+            ) {
+              addChat({ ...chat, url });
+            }
+          }),
         controller.signal,
       );
     }
@@ -66,7 +83,8 @@ watch(
       <ChatTab
         v-for="(entry, i) in files"
         :key="entry.id"
-        :file="entry.file"
+        :file-name="entry.name"
+        :messages="entry.messages"
         :default-checked="entry.id === lastAddedId"
         @close="files.splice(i, 1)"
       />

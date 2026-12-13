@@ -1,5 +1,6 @@
 import { onScopeDispose, ref, type Ref } from "vue";
 import { getMessageOrToString } from "../lib/error";
+import { assertOk } from "../lib/http";
 import { listenForPageIntake } from "../lib/pageIntake";
 
 /** An incoming item that hasn't become one of the tool's own items (yet). */
@@ -52,15 +53,14 @@ const fileNameFromUrl = (url: string): string => {
   }
 };
 
-/** Fetches `url` as a file named after its last path segment; non-OK responses reject. */
+/** Fetches `url` as a file named after its last path segment; non-OK responses reject (see {@link assertOk}). */
 export async function fetchFile(
   url: string,
   signal?: AbortSignal,
 ): Promise<File> {
-  const response = await fetch(url, { signal: signal ?? null });
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status} ${response.statusText}`.trim());
-  }
+  const response = await assertOk(
+    await fetch(url, { signal: signal ?? null }),
+  );
   const blob = await response.blob();
   return new File([blob], fileNameFromUrl(url), { type: blob.type });
 }

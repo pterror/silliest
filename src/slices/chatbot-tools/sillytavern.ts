@@ -1,3 +1,4 @@
+import { getMessageOrToString } from "../../lib/error";
 import type { JsonString } from "../../lib/json";
 import type { CharacterBook, CharacterBookEntry } from "./types";
 
@@ -76,6 +77,31 @@ export type SillyTavernChatlogEntry =
   | SillyTavernChatlogModelEntry;
 
 export type SillyTavernChatlog = readonly SillyTavernChatlogEntry[];
+
+/**
+ * Parses a SillyTavern JSONL chat log: one JSON object per line, blank lines
+ * ignored. Throws, naming the line, if any other line isn't a JSON object.
+ */
+export const parseSillyTavernChatlog = (text: string): SillyTavernChatlog => {
+  const entries: SillyTavernChatlogEntry[] = [];
+  for (const [index, line] of text.split("\n").entries()) {
+    if (line.trim() === "") continue;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(line);
+    } catch (error) {
+      throw new Error(
+        `line ${index + 1} is not valid JSON (${getMessageOrToString(error)})`,
+      );
+    }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      throw new Error(`line ${index + 1} is not a JSON object`);
+    }
+    entries.push(parsed as SillyTavernChatlogEntry);
+  }
+  if (entries.length === 0) throw new Error("the file is empty");
+  return entries;
+};
 
 export interface SillyTavernLorebookEntryCharacterFilter {
   readonly isExclude: boolean;

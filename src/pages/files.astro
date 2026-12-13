@@ -137,6 +137,8 @@ import Navbar from "../components/Navbar.astro";
       <script>
         import { listenForPageIntake } from "../lib/pageIntake";
         import { getMessageOrToString } from "../lib/error";
+        import { assertOk } from "../lib/http";
+        import { bindActionButton, COPIED_LABEL, copyText } from "../lib/action";
 
         interface UploadedFile {
           readonly name: string;
@@ -189,17 +191,24 @@ import Navbar from "../components/Navbar.astro";
             includeFileNamesCheckbox.checked.toString(),
           );
         });
-        function copyUploadedFiles(urls: readonly UploadedFile[]) {
-          if (!urls.length) return;
+        async function copyUploadedFiles(urls: readonly UploadedFile[]) {
+          if (!urls.length) throw new Error("no URLs to copy yet");
           const includeFileNames = includeFileNamesCheckbox.checked;
-          navigator.clipboard.writeText(
+          await copyText(
             urls
               .map(({ name, url }) =>
                 includeFileNames ? `![${name}](${url})` : url,
               )
               .join("\n"),
           );
-          showSuccess(`Copied ${urls.length} URL(s) to clipboard!`);
+        }
+        function bindCopyButton(
+          button: HTMLButtonElement,
+          getUrls: () => readonly UploadedFile[],
+        ) {
+          bindActionButton(button, () => copyUploadedFiles(getUrls()), {
+            doneLabel: COPIED_LABEL,
+          });
         }
         function updateUrlsDisplay() {
           if (!urls.length) {
@@ -211,14 +220,12 @@ import Navbar from "../components/Navbar.astro";
               const row = document.createElement("div");
               const copyButton = document.createElement("button");
               copyButton.textContent = "Copy";
-              copyButton.addEventListener("click", () =>
-                copyUploadedFiles([file]),
-              );
               const link = document.createElement("a");
               link.href = file.url;
               link.target = "_blank";
               link.textContent = file.url;
               row.append(copyButton, ` ${file.name} `, link);
+              bindCopyButton(copyButton, () => [file]);
               return row;
             }),
           );
@@ -232,10 +239,7 @@ import Navbar from "../components/Navbar.astro";
         const copyAllButton = document.getElementById(
           "copyAllButton",
         ) as HTMLButtonElement;
-        function copyAllUploadedFiles() {
-          copyUploadedFiles(urls);
-        }
-        copyAllButton.addEventListener("click", copyAllUploadedFiles);
+        bindCopyButton(copyAllButton, () => urls);
 
         const clearButton = document.getElementById(
           "clearButton",
@@ -296,9 +300,7 @@ import Navbar from "../components/Navbar.astro";
             body: file,
             headers: [["authorization", `Bearer ${getKey()}`]],
           });
-          if (!response.ok) {
-            throw new Error(await response.text());
-          }
+          await assertOk(response);
           return { url: await response.text() };
         }
 

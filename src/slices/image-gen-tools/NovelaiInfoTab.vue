@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import CopyButton from "../../components/CopyButton.vue";
 import { computed } from "vue";
 import type { NovelaiMetadata } from "./novelai";
 import InfoTabShell from "./InfoTabShell.vue";
@@ -86,10 +87,6 @@ const rawJson = computed(() =>
     2,
   ),
 );
-
-const copy = (text: string) => {
-  navigator.clipboard.writeText(text);
-};
 </script>
 
 <template>
@@ -106,7 +103,7 @@ const copy = (text: string) => {
         <h3>Positive Prompt</h3>
         <template v-if="positivePrompt">
           <div class="buttons">
-            <button @click="copy(positivePrompt)">Copy</button>
+            <CopyButton :text="positivePrompt" />
           </div>
           <p class="text">{{ positivePrompt }}</p>
         </template>
@@ -114,7 +111,7 @@ const copy = (text: string) => {
         <h3>Negative Prompt</h3>
         <template v-if="negativePrompt">
           <div class="buttons">
-            <button @click="copy(negativePrompt)">Copy</button>
+            <CopyButton :text="negativePrompt" />
           </div>
           <p class="text">{{ negativePrompt }}</p>
         </template>
@@ -127,13 +124,13 @@ const copy = (text: string) => {
             </small>
           </h3>
           <div class="buttons">
-            <button @click="copy(character.positive)">Copy</button>
+            <CopyButton :text="character.positive" />
           </div>
           <p class="text">{{ character.positive }}</p>
           <template v-if="character.negative">
             <h4>Negative</h4>
             <div class="buttons">
-              <button @click="copy(character.negative)">Copy</button>
+              <CopyButton :text="character.negative" />
             </div>
             <p class="text">{{ character.negative }}</p>
           </template>
@@ -149,7 +146,7 @@ const copy = (text: string) => {
       <TabTitle label="Raw" />
       <div class="tab-contents">
         <div class="buttons">
-          <button @click="copy(rawJson)">Copy</button>
+          <CopyButton :text="rawJson" />
         </div>
         <pre>{{ rawJson }}</pre>
       </div>
